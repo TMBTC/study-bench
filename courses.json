@@ -1,0 +1,4 @@
+[
+  {"id": "bio1005", "code": "BSC 1005", "name": "Introduction to Biology", "term": "Spring 2027", "path": "courses/bio1005/", "key": "bio1005.v1", "note": "Chapters 1 to 3 (Exam 1)"},
+  {"id": "mat1033", "code": "MAT 1033", "name": "Intermediate Algebra", "term": "Spring 2027", "path": "courses/mat1033/", "key": "mat1033.v1", "note": "Test 1 material"}
+]

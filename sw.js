@@ -1,0 +1,16 @@
+// Offline cache for Study Bench. Built by tools/build_site.py. Build 20261221-234656.
+const V = 'sb-8c1070b8';
+const CORE = ["courses.json", "courses/bio1005/index.html", "courses/mat1033/index.html", "fonts/BricolageGrotesque-600.woff2", "fonts/BricolageGrotesque-700.woff2", "fonts/IBMPlexMono-500.woff2", "fonts/SourceSans3-400.woff2", "fonts/SourceSans3-600.woff2", "fonts/fonts.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "manifest.webmanifest", "./", "courses/bio1005/", "courses/mat1033/"];
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// Cache first so it opens instantly offline, and refresh the cache in the background so updates arrive on the next open.
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  e.respondWith(caches.open(V).then(async c => {
+    const hit = await c.match(r, {ignoreSearch: true});
+    const net = fetch(r).then(res => { if (res && res.ok) c.put(r, res.clone()); return res; }).catch(() => null);
+    e.waitUntil(net);
+    return hit || (await net) || (r.mode === 'navigate' ? await c.match('./') : Response.error());
+  }));
+});

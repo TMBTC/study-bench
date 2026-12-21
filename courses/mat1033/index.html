@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Algebra study bench</title>
+<meta name="theme-color" content="#0a6c8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Study Bench">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="../../icons/icon-180.png">
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+/* Layout idea: a lab-notebook column on a phone, with specimen-tag style page citations. */
+:root{
+  --bg:#f2f5f8; --surface:#ffffff; --ink:#12202e; --muted:#566879; --line:#d3dce5;
+  --accent:#0a6c8f; --accent-ink:#ffffff; --good:#17714a; --good-bg:#e4f4ec; --bad:#a8302a; --bad-bg:#fbe9e7; --tag:#e3edf4;
+  --display:"Bricolage Grotesque", system-ui, sans-serif; --body:"Source Sans 3", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1620; --surface:#16222f; --ink:#e8eef4; --muted:#9bacbc; --line:#27394a;
+  --accent:#4cc3e6; --accent-ink:#06222c; --good:#62d493; --good-bg:#12301f; --bad:#ff948a; --bad-bg:#3a1b19; --tag:#1e2e3d; color-scheme: dark; } }
+:root[data-theme="dark"]{
+  --bg:#0e1620; --surface:#16222f; --ink:#e8eef4; --muted:#9bacbc; --line:#27394a;
+  --accent:#4cc3e6; --accent-ink:#06222c; --good:#62d493; --good-bg:#12301f; --bad:#ff948a; --bad-bg:#3a1b19; --tag:#1e2e3d; color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
+body{padding:16px 16px calc(84px + env(safe-area-inset-bottom)) 16px;padding-top:calc(16px + env(safe-area-inset-top))}
+#app{max-width:520px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:30px} h2{font-size:21px} h3{font-size:19px}
+p{margin:0}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gap > *{flex:1}
+.muted{color:var(--muted)} .small{font-size:14px} .center{text-align:center}
+.big{font-family:var(--display);font-size:46px;font-weight:700}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.hero{display:flex;flex-direction:column;gap:6px;padding-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center;display:flex;flex-direction:column}
+.stat b{font-family:var(--display);font-size:26px} .stat span{font-size:13px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{font:inherit;color:inherit;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:4px;cursor:pointer;min-height:84px}
+.tile b{font-family:var(--display);font-size:18px} .tile span{font-size:14px;color:var(--muted)}
+.tile.wide{min-height:0}
+.examcard{border-color:var(--accent);border-width:1.5px}
+.tile:active,.btn:active,.opt:active{transform:scale(.985)}
+.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:13px 16px;border-radius:12px;cursor:pointer;min-height:48px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.good{background:var(--good);color:#fff;border-color:var(--good)} .btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.linkbtn{font:inherit;background:none;border:0;color:var(--accent);padding:6px 0;text-align:left;cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card > .tag,.tile > .tag{align-self:flex-start}
+.tag{font-family:var(--mono);font-size:12px;background:var(--tag);padding:3px 8px;border-radius:6px;color:var(--ink);white-space:nowrap}
+.source{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.bar{height:8px;background:var(--tag);border-radius:99px;overflow:hidden} .bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.seg{display:flex;gap:6px;flex-wrap:wrap} .seg.col{flex-direction:column}
+.seg button{font:inherit;flex:1;min-height:46px;padding:8px 10px;font-size:15px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;cursor:pointer;text-align:left}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.flash{font:inherit;color:inherit;min-height:230px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:12px;text-align:left;cursor:pointer}
+.flash-text{font-family:var(--display);font-size:24px;line-height:1.25;align-self:stretch}
+.q{font-size:22px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{font:inherit;color:inherit;text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;min-height:52px;cursor:pointer}
+.opt.right{border-color:var(--good);background:var(--good-bg)} .opt.wrong{border-color:var(--bad);background:var(--bad-bg)} .opt.picked{border-color:var(--accent)}
+.opt:disabled{opacity:1;color:inherit}
+.fb.good{border-color:var(--good);background:var(--good-bg)} .fb.bad{border-color:var(--bad);background:var(--bad-bg)}
+.right-text{color:var(--good);font-weight:600}
+.pool{display:flex;flex-wrap:wrap;gap:6px;min-height:56px;padding:8px;border:1.5px dashed var(--line);border-radius:12px}
+.chip{background:var(--surface);border:1.5px solid var(--accent);border-radius:99px;padding:7px 11px;font-size:15px;font-weight:600;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.bins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bins .bin{padding:8px;min-height:150px} .bins .bin b{font-size:14px;line-height:1.2} .bins .chip.done{font-size:13px;padding:4px 8px}
+.chip.sel{background:var(--accent);color:var(--accent-ink)} .chip.done{border-color:var(--good);background:var(--good-bg);cursor:default;font-weight:400;padding:6px 12px}
+.chip.lifted{opacity:.3}
+.ghost{position:fixed;z-index:50;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.3);transform:rotate(-2deg)}
+.bin{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;min-height:84px;display:flex;flex-direction:column;gap:8px}
+.bin.over{border-color:var(--accent);background:var(--tag)} .placed{display:flex;flex-wrap:wrap;gap:6px}
+.stage{height:172px;border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);transition:background .4s}
+.stage.none,.stage.iso{background:var(--tag)} .stage.hypo{background:#cfe9f5;color:#0d2a38} .stage.hyper{background:#e6d8f0;color:#2a1938}
+.cellbody{width:84px;height:84px;border-radius:50%;background:#8fd0a8;border:3px solid #2a7a4d;color:#0d2a1a;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;text-align:center;transform:scale(var(--s,1));transition:transform .7s ease,background .4s}
+.cellbody.walled{border-radius:22px;border-width:7px;border-color:#7a5a2a;background:#f0d89a}
+.cellbody.burst{background:#ff9d92;border-style:dashed}
+.phbar{position:relative;height:16px;border-radius:99px;margin:18px 0 6px;background:linear-gradient(90deg,#e0554f,#f2c744 35%,#6cc08b 50%,#4a8fd8 75%,#6a4fc0)}
+.phbar em{position:absolute;top:-18px;transform:translateX(-50%);font-size:11px;font-style:normal;font-family:var(--mono);color:var(--muted)}
+input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
+.olist{display:flex;flex-direction:column;gap:8px}
+.orow{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:8px 8px 8px 4px}
+.orow.right{border-color:var(--good);background:var(--good-bg)} .orow.wrong{border-color:var(--bad);background:var(--bad-bg)} .orow.lifted{box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.handle{font-size:22px;color:var(--muted);width:36px;height:44px;display:flex;align-items:center;justify-content:center;cursor:grab}
+.otxt{flex:1}
+.arrows{display:flex;gap:4px} .arrows button{font:inherit;width:42px;height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer;font-size:13px;padding:0}
+textarea{font:inherit;color:inherit;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px;width:100%;resize:vertical;min-height:140px}
+.kp{padding:8px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px} .kp.yes b{color:var(--good)} .kp.no b{color:var(--bad)}
+#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+#tabs button{flex:1;font:inherit;font-size:13px;background:none;border:0;color:var(--muted);padding:12px 4px;min-height:56px;cursor:pointer}
+#tabs button[aria-current="page"]{color:var(--accent);font-weight:600;box-shadow:inset 0 3px 0 var(--accent)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+
+.tiles{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;min-height:44px}
+.tile-x,.tile-1{display:flex;align-items:center;justify-content:center;font-weight:600;border-radius:4px;color:#102a38}
+.tile-x{width:34px;height:34px;background:#8ecbe8;border:1.5px solid #2c7fa8}.tile-1{width:20px;height:20px;background:#f6dc82;border:1.5px solid #b08d1b;font-size:11px}
+.tile-x.neg{background:#f3a79f;border-color:#b3362d}.tile-1.neg{background:#f3a79f;border-color:#b3362d}
+.pan{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.pans{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.eqn{font-family:var(--display);font-size:26px;text-align:center}
+.stepper{display:flex;align-items:center;gap:8px;justify-content:center}.stepper button{width:48px;height:48px;font-size:22px}.stepper b{font-size:24px;min-width:40px;text-align:center}
+.seg.compact button{min-height:40px;padding:6px 8px;font-size:15px}
+.applyrow{display:flex;gap:8px;align-items:center}.applyrow .btn{padding:0 14px;height:48px;min-width:48px;font-size:22px}.applyrow .btn.primary{flex:1;font-size:16px}.applyrow b{font-size:22px;min-width:28px;text-align:center}
+.hist{font-size:15px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.nlwrap svg{width:100%;height:auto;touch-action:manipulation;display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.typed{font:inherit;font-size:22px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);width:100%}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.warn{border-color:var(--bad);background:var(--bad-bg)}
+.qtext{font-family:var(--display);font-size:22px;line-height:1.3}
+.mono{font-family:var(--mono)}
+#topbar{max-width:520px;margin:0 auto 10px;display:flex;justify-content:space-between;align-items:center}
+#topbar a{color:var(--accent);font-weight:600;text-decoration:none;padding:8px 0;min-height:40px;display:inline-flex;align-items:center}
+#topbar span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="topbar"><a href="../../">‹ Classes</a><span>MAT 1033</span></div>
+<main id="app" aria-live="polite"></main>
+<nav id="tabs" aria-label="Sections">
+  <button data-v="home">Home</button><button data-v="quiz">Practice</button><button data-v="labs">Labs</button><button data-v="cards">Concepts</button><button data-v="teach">Teach</button>
+</nav>
+<script>window.DATA = {"bank":[{"sec":"10.2","title":"Solving Linear Equations","items":[{"sec":"10.2","q":"4(x + 2) − 6 = (x − 7)","a":"−3","d":[{"t":"−1","why":"forgot to distribute to the second term"},{"t":"−9/5","why":"added the x term instead of subtracting it"},{"t":"−4","why":"arithmetic slip"}],"steps":["Distribute both sides: 4x + 2 = x − 7","Subtract x: 3x + 2 = −7","Subtract 2: 3x = −9","Divide by 3: x = −3","Check: substitute x = −3 into the original equation and both sides match."],"kind":"num","an":"−3"},{"sec":"10.2","q":"−3x − 5 = −2x − 3","a":"−2","d":[{"t":"8","why":"sign error moving the constant"},{"t":"−2/5","why":"added the x term instead of subtracting it"},{"t":"−3","why":"arithmetic slip"}],"steps":["Get the x terms together: add 2x on both sides: −x − 5 = −3","Add 5 on both sides: −x = 2","Divide both sides by −1: x = −2","Check: substitute x = −2 into the original equation and both sides match."],"kind":"num","an":"−2"},{"sec":"10.2","q":"4x + 3 = −3x − 25","a":"−4","d":[{"t":"−28","why":"added the x term instead of subtracting it"},{"t":"−5","why":"arithmetic slip"},{"t":"−3","why":"arithmetic slip"}],"steps":["Get the x terms together: add 3x on both sides: 7x + 3 = −25","Subtract 3 on both sides: 7x = −28","Divide both sides by 7: x = −4","Check: substitute x = −4 into the original equation and both sides match."],"kind":"num","an":"−4"},{"sec":"10.2","q":"−4x − 7 = −2x + 9","a":"−8","d":[{"t":"−1","why":"sign error moving the constant"},{"t":"−8/3","why":"added the x term instead of subtracting it"},{"t":"−9","why":"arithmetic slip"}],"steps":["Get the x terms together: add 2x on both sides: −2x − 7 = 9","Add 7 on both sides: −2x = 16","Divide both sides by −2: x = −8","Check: substitute x = −8 into the original equation and both sides match."],"kind":"num","an":"−8"},{"sec":"10.2","q":"−2(x − 5) + 4 = 3(x − 7)","a":"7","d":[{"t":"4","why":"forgot to distribute to the second term"},{"t":"21/5","why":"forgot to distribute on the right side"},{"t":"−35","why":"added the x term instead of subtracting it"}],"steps":["Distribute both sides: −2x + 14 = 3x − 21","Subtract 3x: −5x + 14 = −21","Subtract 14: −5x = −35","Divide by −5: x = 7","Check: substitute x = 7 into the original equation and both sides match."],"kind":"num","an":"7"},{"sec":"10.2","q":"5(x − 2) = 3x − 24","a":"−7","d":[{"t":"−11","why":"forgot to distribute to the second term"},{"t":"−17","why":"sign error when distributing"},{"t":"−7/4","why":"added the x term instead of subtracting it"}],"steps":["Distribute 5: 5x − 10 = 3x − 24","Subtract 3x on both sides: 2x − 10 = −24","Add 10: 2x = −14","Divide by 2: x = −7","Check: substitute x = −7 into the original equation and both sides match."],"kind":"num","an":"−7"},{"sec":"10.2","q":"5(x − 2) = x − 26","a":"−4","d":[{"t":"−6","why":"forgot to distribute to the second term"},{"t":"−9","why":"sign error when distributing"},{"t":"−8/3","why":"added the x term instead of subtracting it"}],"steps":["Distribute 5: 5x − 10 = x − 26","Subtract x on both sides: 4x − 10 = −26","Add 10: 4x = −16","Divide by 4: x = −4","Check: substitute x = −4 into the original equation and both sides match."],"kind":"num","an":"−4"},{"sec":"10.2","q":"6x − 9 = x − 44","a":"−7","d":[{"t":"−53/5","why":"sign error moving the constant"},{"t":"−5","why":"added the x term instead of subtracting it"},{"t":"−8","why":"arithmetic slip"}],"steps":["Get the x terms together: subtract x on both sides: 5x − 9 = −44","Add 9 on both sides: 5x = −35","Divide both sides by 5: x = −7","Check: substitute x = −7 into the original equation and both sides match."],"kind":"num","an":"−7"},{"sec":"10.2","q":"5(x − 1) = −2x + 58","a":"9","d":[{"t":"21","why":"added the x term instead of subtracting it"},{"t":"8","why":"arithmetic slip"},{"t":"10","why":"arithmetic slip"}],"steps":["Distribute 5: 5x − 5 = −2x + 58","Add 2x on both sides: 7x − 5 = 58","Add 5: 7x = 63","Divide by 7: x = 9","Check: substitute x = 9 into the original equation and both sides match."],"kind":"num","an":"9"},{"sec":"10.2","q":"3(x − 5) + 3 = (x − 6)","a":"3","d":[{"t":"−2","why":"forgot to distribute to the second term"},{"t":"3/2","why":"added the x term instead of subtracting it"},{"t":"2","why":"arithmetic slip"}],"steps":["Distribute both sides: 3x − 12 = x − 6","Subtract x: 2x − 12 = −6","Add 12: 2x = 6","Divide by 2: x = 3","Check: substitute x = 3 into the original equation and both sides match."],"kind":"num","an":"3"},{"sec":"10.2","q":"−3(x + 4) = 2x + 23","a":"−7","d":[{"t":"−19/5","why":"forgot to distribute to the second term"},{"t":"−11/5","why":"sign error when distributing"},{"t":"−35","why":"added the x term instead of subtracting it"}],"steps":["Distribute −3: −3x − 12 = 2x + 23","Subtract 2x on both sides: −5x − 12 = 23","Add 12: −5x = 35","Divide by −5: x = −7","Check: substitute x = −7 into the original equation and both sides match."],"kind":"num","an":"−7"},{"sec":"10.2","q":"3(x − 3) + 2 = −(x + 3)","a":"1","d":[{"t":"−1/2","why":"forgot to distribute to the second term"},{"t":"5/2","why":"forgot to distribute on the right side"},{"t":"2","why":"added the x term instead of subtracting it"}],"steps":["Distribute both sides: 3x − 7 = −x − 3","Add x: 4x − 7 = −3","Add 7: 4x = 4","Divide by 4: x = 1","Check: substitute x = 1 into the original equation and both sides match."],"kind":"num","an":"1"},{"sec":"10.2","q":"4(x + 6) = −x − 1","a":"−5","d":[{"t":"−7/5","why":"forgot to distribute to the second term"},{"t":"23/5","why":"sign error when distributing"},{"t":"−25/3","why":"added the x term instead of subtracting it"}],"steps":["Distribute 4: 4x + 24 = −x − 1","Add x on both sides: 5x + 24 = −1","Subtract 24: 5x = −25","Divide by 5: x = −5","Check: substitute x = −5 into the original equation and both sides match."],"kind":"num","an":"−5"},{"sec":"10.2","q":"2(x + 3) − 4 = −(x − 8)","a":"2","d":[{"t":"3","why":"forgot to distribute to the second term"},{"t":"−10/3","why":"forgot to distribute on the right side"},{"t":"6","why":"added the x term instead of subtracting it"}],"steps":["Distribute both sides: 2x + 2 = −x + 8","Add x: 3x + 2 = 8","Subtract 2: 3x = 6","Divide by 3: x = 2","Check: substitute x = 2 into the original equation and both sides match."],"kind":"num","an":"2"},{"sec":"10.2","q":"3(x − 6) = −x − 46","a":"−7","d":[{"t":"−10","why":"forgot to distribute to the second term"},{"t":"−16","why":"sign error when distributing"},{"t":"−14","why":"added the x term instead of subtracting it"}],"steps":["Distribute 3: 3x − 18 = −x − 46","Add x on both sides: 4x − 18 = −46","Add 18: 4x = −28","Divide by 4: x = −7","Check: substitute x = −7 into the original equation and both sides match."],"kind":"num","an":"−7"},{"sec":"10.2","q":"−3(x + 1) = −x + 1","a":"−2","d":[{"t":"0","why":"forgot to distribute to the second term"},{"t":"1","why":"sign error when distributing"},{"t":"−1","why":"added the x term instead of subtracting it"}],"steps":["Distribute −3: −3x − 3 = −x + 1","Add x on both sides: −2x − 3 = 1","Add 3: −2x = 4","Divide by −2: x = −2","Check: substitute x = −2 into the original equation and both sides match."],"kind":"num","an":"−2"}]},{"sec":"10.3","title":"Linear Equations with Fractions","items":[{"sec":"10.3","q":"x/4 + 5 = x/6 + 9","a":"48","d":[{"t":"4","why":"multiplied only the x terms by the denominator"},{"t":"−168","why":"sign error on the right-hand constant"},{"t":"48/5","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 4 and 6 is 12. Multiply every term by 12.","12·x/4 + 12·5 = 12·x/6 + 12·9","3x + 60 = 2x + 108","Collect the x terms on one side and the numbers on the other: x = 48","Divide: x = 48","Check: x = 48 makes both sides equal."],"kind":"num","an":"48"},{"sec":"10.3","q":"x/4 − 4 = x/6 − 5","a":"−12","d":[{"t":"−1","why":"multiplied only the x terms by the denominator"},{"t":"108","why":"sign error on the right-hand constant"},{"t":"−12/5","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 4 and 6 is 12. Multiply every term by 12.","12·x/4 − 12·4 = 12·x/6 − 12·5","3x − 48 = 2x − 60","Collect the x terms on one side and the numbers on the other: x = −12","Divide: x = −12","Check: x = −12 makes both sides equal."],"kind":"num","an":"−12"},{"sec":"10.3","q":"x/3 − 2 = x/4 − 5","a":"−36","d":[{"t":"−3","why":"multiplied only the x terms by the denominator"},{"t":"84","why":"sign error on the right-hand constant"},{"t":"−37","why":"arithmetic slip"}],"steps":["The least common denominator of 3 and 4 is 12. Multiply every term by 12.","12·x/3 − 12·2 = 12·x/4 − 12·5","4x − 24 = 3x − 60","Collect the x terms on one side and the numbers on the other: x = −36","Divide: x = −36","Check: x = −36 makes both sides equal."],"kind":"num","an":"−36"},{"sec":"10.3","q":"x/2 + 3 = x/3 − 1","a":"−24","d":[{"t":"−4","why":"multiplied only the x terms by the denominator"},{"t":"−12","why":"sign error on the right-hand constant"},{"t":"−24/5","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 2 and 3 is 6. Multiply every term by 6.","6·x/2 + 6·3 = 6·x/3 − 6·1","3x + 18 = 2x − 6","Collect the x terms on one side and the numbers on the other: x = −24","Divide: x = −24","Check: x = −24 makes both sides equal."],"kind":"num","an":"−24"},{"sec":"10.3","q":"x/4 + 4 = x/6 + 1","a":"−36","d":[{"t":"−3","why":"multiplied only the x terms by the denominator"},{"t":"−60","why":"sign error on the right-hand constant"},{"t":"−36/5","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 4 and 6 is 12. Multiply every term by 12.","12·x/4 + 12·4 = 12·x/6 + 12·1","3x + 48 = 2x + 12","Collect the x terms on one side and the numbers on the other: x = −36","Divide: x = −36","Check: x = −36 makes both sides equal."],"kind":"num","an":"−36"},{"sec":"10.3","q":"x/3 + 4 = x/4 + 2","a":"−24","d":[{"t":"−2","why":"multiplied only the x terms by the denominator"},{"t":"−72","why":"sign error on the right-hand constant"},{"t":"−25","why":"arithmetic slip"}],"steps":["The least common denominator of 3 and 4 is 12. Multiply every term by 12.","12·x/3 + 12·4 = 12·x/4 + 12·2","4x + 48 = 3x + 24","Collect the x terms on one side and the numbers on the other: x = −24","Divide: x = −24","Check: x = −24 makes both sides equal."],"kind":"num","an":"−24"},{"sec":"10.3","q":"x/3 − 4 = x/6 − 8","a":"−24","d":[{"t":"−4","why":"multiplied only the x terms by the denominator"},{"t":"72","why":"sign error on the right-hand constant"},{"t":"−8","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 3 and 6 is 6. Multiply every term by 6.","6·x/3 − 6·4 = 6·x/6 − 6·8","2x − 24 = x − 48","Collect the x terms on one side and the numbers on the other: x = −24","Divide: x = −24","Check: x = −24 makes both sides equal."],"kind":"num","an":"−24"},{"sec":"10.3","q":"x/2 + 2 = x/3 + 0","a":"−12","d":[{"t":"−2","why":"multiplied only the x terms by the denominator"},{"t":"−12/5","why":"added the x term instead of subtracting it"},{"t":"−13","why":"arithmetic slip"}],"steps":["The least common denominator of 2 and 3 is 6. Multiply every term by 6.","6·x/2 + 6·2 = 6·x/3 + 6·0","3x + 12 = 2x","Collect the x terms on one side and the numbers on the other: x = −12","Divide: x = −12","Check: x = −12 makes both sides equal."],"kind":"num","an":"−12"},{"sec":"10.3","q":"x/3 − 2 = x/4 + 2","a":"48","d":[{"t":"4","why":"multiplied only the x terms by the denominator"},{"t":"0","why":"sign error on the right-hand constant"},{"t":"47","why":"arithmetic slip"}],"steps":["The least common denominator of 3 and 4 is 12. Multiply every term by 12.","12·x/3 − 12·2 = 12·x/4 + 12·2","4x − 24 = 3x + 24","Collect the x terms on one side and the numbers on the other: x = 48","Divide: x = 48","Check: x = 48 makes both sides equal."],"kind":"num","an":"48"},{"sec":"10.3","q":"x/2 − 3 = x/5 + 6","a":"30","d":[{"t":"3","why":"multiplied only the x terms by the denominator"},{"t":"−10","why":"sign error on the right-hand constant"},{"t":"29","why":"arithmetic slip"}],"steps":["The least common denominator of 2 and 5 is 10. Multiply every term by 10.","10·x/2 − 10·3 = 10·x/5 + 10·6","5x − 30 = 2x + 60","Collect the x terms on one side and the numbers on the other: 3x = 90","Divide: x = 30","Check: x = 30 makes both sides equal."],"kind":"num","an":"30"},{"sec":"10.3","q":"x/2 − 1 = x/4 − 2","a":"−4","d":[{"t":"−1","why":"multiplied only the x terms by the denominator"},{"t":"12","why":"sign error on the right-hand constant"},{"t":"−4/3","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 2 and 4 is 4. Multiply every term by 4.","4·x/2 − 4·1 = 4·x/4 − 4·2","2x − 4 = x − 8","Collect the x terms on one side and the numbers on the other: x = −4","Divide: x = −4","Check: x = −4 makes both sides equal."],"kind":"num","an":"−4"},{"sec":"10.3","q":"x/5 + 3 = x/10 + 4","a":"10","d":[{"t":"1","why":"multiplied only the x terms by the denominator"},{"t":"−70","why":"sign error on the right-hand constant"},{"t":"10/3","why":"added the x term instead of subtracting it"}],"steps":["The least common denominator of 5 and 10 is 10. Multiply every term by 10.","10·x/5 + 10·3 = 10·x/10 + 10·4","2x + 30 = x + 40","Collect the x terms on one side and the numbers on the other: x = 10","Divide: x = 10","Check: x = 10 makes both sides equal."],"kind":"num","an":"10"}]},{"sec":"10.4","title":"Intro to Problem Solving","items":[{"sec":"10.4","q":"5 times a number, decreased by 12, equals 58. Find the number.","a":"14","d":[{"t":"46/5","why":"subtracted instead of adding back the decrease"},{"t":"58/5","why":"ignored the decrease"},{"t":"70","why":"forgot to divide by the multiplier"}],"steps":["Let x be the number.","Equation: 5x - 12 = 58","5x = 70, so x = 14"],"kind":"num","an":"14"},{"sec":"10.4","q":"4 times a number, decreased by 11, equals 37. Find the number.","a":"12","d":[{"t":"13/2","why":"subtracted instead of adding back the decrease"},{"t":"37/4","why":"ignored the decrease"},{"t":"48","why":"forgot to divide by the multiplier"}],"steps":["Let x be the number.","Equation: 4x - 11 = 37","4x = 48, so x = 12"],"kind":"num","an":"12"},{"sec":"10.4","q":"4 times a number, decreased by 8, equals 20. Find the number.","a":"7","d":[{"t":"3","why":"subtracted instead of adding back the decrease"},{"t":"5","why":"ignored the decrease"},{"t":"28","why":"forgot to divide by the multiplier"}],"steps":["Let x be the number.","Equation: 4x - 8 = 20","4x = 28, so x = 7"],"kind":"num","an":"7"},{"sec":"10.4","q":"5 times a number, decreased by 12, equals 28. Find the number.","a":"8","d":[{"t":"16/5","why":"subtracted instead of adding back the decrease"},{"t":"28/5","why":"ignored the decrease"},{"t":"40","why":"forgot to divide by the multiplier"}],"steps":["Let x be the number.","Equation: 5x - 12 = 28","5x = 40, so x = 8"],"kind":"num","an":"8"},{"sec":"10.4","q":"The sum of three consecutive integers is 51. What is the smallest integer?","a":"16","d":[{"t":"17","why":"gave the middle integer"},{"t":"18","why":"gave the largest integer"},{"t":"15","why":"divided the total by the wrong count"}],"steps":["Let x be the smallest integer. The next two are x + 1 and x + 2.","Equation: x + (x + 1) + (x + 2) = 51","3x + 3 = 51, so x = 16"],"kind":"num","an":"16"},{"sec":"10.4","q":"A rectangle’s length is 6 more than its width. Its perimeter is 24. What is the width?","a":"3","d":[{"t":"9","why":"gave the length"},{"t":"4","why":"divided the perimeter by 4"},{"t":"2","why":"arithmetic slip"}],"steps":["Let x be the width. The length is x + 6.","Equation: 2(x + (x + 6)) = 24","4x + 12 = 24, so x = 3"],"kind":"num","an":"3"},{"sec":"10.4","q":"5 times a number, decreased by 11, equals 4. Find the number.","a":"3","d":[{"t":"−7/5","why":"subtracted instead of adding back the decrease"},{"t":"4/5","why":"ignored the decrease"},{"t":"15","why":"forgot to divide by the multiplier"}],"steps":["Let x be the number.","Equation: 5x - 11 = 4","5x = 15, so x = 3"],"kind":"num","an":"3"},{"sec":"10.4","q":"One number is 10 more than twice a smaller number. Their sum is 25. Find the larger number.","a":"20","d":[{"t":"5","why":"gave the smaller number"},{"t":"15","why":"forgot to divide by 3"},{"t":"0","why":"sign error on the extra"}],"steps":["Let x be the smaller number. The larger is 2x + 10.","Equation: x + (2x + 10) = 25","3x + 10 = 25, so x = 5; the larger number is 20"],"kind":"num","an":"20"},{"sec":"10.4","q":"A rectangle’s length is 4 more than its width. Its perimeter is 36. What is the width?","a":"7","d":[{"t":"11","why":"gave the length"},{"t":"8","why":"divided the perimeter by 4"},{"t":"6","why":"arithmetic slip"}],"steps":["Let x be the width. The length is x + 4.","Equation: 2(x + (x + 4)) = 36","4x + 8 = 36, so x = 7"],"kind":"num","an":"7"},{"sec":"10.4","q":"A rectangle’s length is 5 more than its width. Its perimeter is 46. What is the width?","a":"9","d":[{"t":"14","why":"gave the length"},{"t":"23/2","why":"divided the perimeter by 4"},{"t":"8","why":"arithmetic slip"}],"steps":["Let x be the width. The length is x + 5.","Equation: 2(x + (x + 5)) = 46","4x + 10 = 46, so x = 9"],"kind":"num","an":"9"},{"sec":"10.4","q":"3 times a number, decreased by 2, equals 10. Find the number.","a":"4","d":[{"t":"8/3","why":"subtracted instead of adding back the decrease"},{"t":"10/3","why":"ignored the decrease"},{"t":"12","why":"forgot to divide by the multiplier"}],"steps":["Let x be the number.","Equation: 3x - 2 = 10","3x = 12, so x = 4"],"kind":"num","an":"4"},{"sec":"10.4","q":"The sum of three consecutive integers is 12. What is the smallest integer?","a":"3","d":[{"t":"4","why":"gave the middle integer"},{"t":"5","why":"gave the largest integer"},{"t":"2","why":"divided the total by the wrong count"}],"steps":["Let x be the smallest integer. The next two are x + 1 and x + 2.","Equation: x + (x + 1) + (x + 2) = 12","3x + 3 = 12, so x = 3"],"kind":"num","an":"3"}]},{"sec":"10.6","title":"Literal Equations and Formulas","items":[{"sec":"10.6","q":"Solve d = rt for r.","a":"r = d/t","d":[{"t":"r = dt","why":"multiplied instead of dividing"},{"t":"r = t/d","why":"divided the wrong way"},{"t":"r = d − t","why":"subtracted instead of dividing"}],"steps":["Treat every other letter like a number and undo operations around r.","Result: r = d/t","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve d = rt for t.","a":"t = d/r","d":[{"t":"t = dr","why":"multiplied instead of dividing"},{"t":"t = r/d","why":"divided the wrong way"},{"t":"t = d − r","why":"subtracted instead of dividing"}],"steps":["Treat every other letter like a number and undo operations around t.","Result: t = d/r","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve I = Prt for t.","a":"t = I/(Pr)","d":[{"t":"t = I/P − r","why":"divided by only one factor"},{"t":"t = IPr","why":"multiplied instead of dividing"},{"t":"t = I/P","why":"dropped a factor"}],"steps":["Treat every other letter like a number and undo operations around t.","Result: t = I/(Pr)","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve A = ½bh for h.","a":"h = 2A/b","d":[{"t":"h = A/(2b)","why":"multiplied by ½ instead of 2"},{"t":"h = 2Ab","why":"multiplied instead of dividing by b"},{"t":"h = A/b","why":"forgot the ½"}],"steps":["Treat every other letter like a number and undo operations around h.","Result: h = 2A/b","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve P = 2L + 2W for W.","a":"W = (P − 2L)/2","d":[{"t":"W = P − 2L","why":"forgot to divide by 2"},{"t":"W = (P + 2L)/2","why":"sign error moving 2L"},{"t":"W = P/2 − 2L","why":"divided only one term by 2"}],"steps":["Treat every other letter like a number and undo operations around W.","Result: W = (P − 2L)/2","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve P = 2L + 2W for L.","a":"L = (P − 2W)/2","d":[{"t":"L = P − 2W","why":"forgot to divide by 2"},{"t":"L = (P + 2W)/2","why":"sign error moving 2W"},{"t":"L = P/2 − 2W","why":"divided only one term by 2"}],"steps":["Treat every other letter like a number and undo operations around L.","Result: L = (P − 2W)/2","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve V = lwh for h.","a":"h = V/(lw)","d":[{"t":"h = V − lw","why":"subtracted instead of dividing"},{"t":"h = V/l","why":"dropped a factor"},{"t":"h = Vlw","why":"multiplied instead of dividing"}],"steps":["Treat every other letter like a number and undo operations around h.","Result: h = V/(lw)","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve y = mx + b for x.","a":"x = (y − b)/m","d":[{"t":"x = y − b − m","why":"subtracted m instead of dividing"},{"t":"x = (y + b)/m","why":"sign error moving b"},{"t":"x = y/m − b","why":"divided only one term by m"}],"steps":["Treat every other letter like a number and undo operations around x.","Result: x = (y − b)/m","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve 3x + 2y = 12 for y.","a":"y = (12 − 3x)/2","d":[{"t":"y = 12 − 3x","why":"forgot to divide by 2"},{"t":"y = (12 + 3x)/2","why":"sign error moving 3x"},{"t":"y = 12/2 − 3x","why":"divided only one term by 2"}],"steps":["Treat every other letter like a number and undo operations around y.","Result: y = (12 − 3x)/2","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve ax + by = c for y.","a":"y = (c − ax)/b","d":[{"t":"y = c − ax","why":"forgot to divide by b"},{"t":"y = (c + ax)/b","why":"sign error moving ax"},{"t":"y = c/b − ax","why":"divided only one term by b"}],"steps":["Treat every other letter like a number and undo operations around y.","Result: y = (c − ax)/b","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve C = (5/9)(F − 32) for F.","a":"F = (9/5)C + 32","d":[{"t":"F = (9/5)C − 32","why":"sign error on the 32"},{"t":"F = (5/9)C + 32","why":"multiplied by 5/9 instead of 9/5"},{"t":"F = (9/5)(C + 32)","why":"added 32 before multiplying"}],"steps":["Treat every other letter like a number and undo operations around F.","Result: F = (9/5)C + 32","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"},{"sec":"10.6","q":"Solve A = P + Prt for P.","a":"P = A/(1 + rt)","d":[{"t":"P = A − rt","why":"treated Prt as one separate term wrongly"},{"t":"P = A/rt","why":"divided by only one part"},{"t":"P = A − Prt","why":"left P on both sides"}],"steps":["Treat every other letter like a number and undo operations around P.","Result: P = A/(1 + rt)","Check: substitute your answer back into the formula and the original equation simplifies to a true statement."],"kind":"mc"}]},{"sec":"10.7","title":"Mixture Applications and Uniform Motion","items":[{"sec":"10.7","q":"How many liters of a 25% acid solution must be mixed with 10 liters of a 50% acid solution to make a 35% solution?","a":"15","d":[{"t":"25","why":"used the wrong difference of percents"},{"t":"10","why":"assumed equal amounts"},{"t":"17","why":"arithmetic slip"}],"steps":["Amount of acid in each part adds up to the acid in the mixture.","Equation: 0.25x + 0.50·10 = 0.35(x + 10)","Solve: x = 15 liters"],"kind":"num","an":"15"},{"sec":"10.7","q":"Two trains leave the same station at the same time and travel in opposite directions. One travels 60 mph and the other travels at an unknown speed. After 4 hours they are 460 miles apart. How fast is the second train (mph)?","a":"55","d":[{"t":"115","why":"gave the combined speed of both trains"},{"t":"400","why":"forgot to use the time"},{"t":"175","why":"added the known speed instead of subtracting"}],"steps":["Distance = rate × time for each train. The distances add up to the total.","Equation: 60·4 + x·4 = 460","240 + 4x = 460, so x = 55"],"kind":"num","an":"55"},{"sec":"10.7","q":"How many liters of a 10% acid solution must be mixed with 20 liters of a 40% acid solution to make a 20% solution?","a":"40","d":[{"t":"60","why":"used the wrong difference of percents"},{"t":"20","why":"assumed equal amounts"},{"t":"42","why":"arithmetic slip"}],"steps":["Amount of acid in each part adds up to the acid in the mixture.","Equation: 0.10x + 0.40·20 = 0.20(x + 20)","Solve: x = 40 liters"],"kind":"num","an":"40"},{"sec":"10.7","q":"A car leaves town traveling 40 mph. 1 hour later a second car leaves the same town on the same road at 60 mph. How many hours after the second car leaves does it catch up?","a":"2","d":[{"t":"3","why":"counted the first car’s time instead"},{"t":"2/3","why":"forgot the first car keeps driving"},{"t":"4","why":"arithmetic slip"}],"steps":["Let x be the second car’s travel time. The first car has been driving x + 1 hours.","Equation: 60x = 40(x + 1)","20x = 40, so x = 2"],"kind":"num","an":"2"},{"sec":"10.7","q":"How many liters of a 25% acid solution must be mixed with 40 liters of a 60% acid solution to make a 30% solution?","a":"240","d":[{"t":"280","why":"used the wrong difference of percents"},{"t":"40","why":"assumed equal amounts"},{"t":"242","why":"arithmetic slip"}],"steps":["Amount of acid in each part adds up to the acid in the mixture.","Equation: 0.25x + 0.60·40 = 0.30(x + 40)","Solve: x = 240 liters"],"kind":"num","an":"240"},{"sec":"10.7","q":"A car leaves town traveling 50 mph. 2 hours later a second car leaves the same town on the same road at 70 mph. How many hours after the second car leaves does it catch up?","a":"5","d":[{"t":"7","why":"counted the first car’s time instead"},{"t":"6","why":"forgot the first car keeps driving"},{"t":"4","why":"arithmetic slip"}],"steps":["Let x be the second car’s travel time. The first car has been driving x + 2 hours.","Equation: 70x = 50(x + 2)","20x = 100, so x = 5"],"kind":"num","an":"5"},{"sec":"10.7","q":"How many liters of a 20% acid solution must be mixed with 40 liters of a 60% acid solution to make a 30% solution?","a":"120","d":[{"t":"160","why":"used the wrong difference of percents"},{"t":"40","why":"assumed equal amounts"},{"t":"122","why":"arithmetic slip"}],"steps":["Amount of acid in each part adds up to the acid in the mixture.","Equation: 0.20x + 0.60·40 = 0.30(x + 40)","Solve: x = 120 liters"],"kind":"num","an":"120"},{"sec":"10.7","q":"How many liters of a 10% acid solution must be mixed with 10 liters of a 80% acid solution to make a 30% solution?","a":"25","d":[{"t":"35","why":"used the wrong difference of percents"},{"t":"10","why":"assumed equal amounts"},{"t":"27","why":"arithmetic slip"}],"steps":["Amount of acid in each part adds up to the acid in the mixture.","Equation: 0.10x + 0.80·10 = 0.30(x + 10)","Solve: x = 25 liters"],"kind":"num","an":"25"},{"sec":"10.7","q":"Two trains leave the same station at the same time and travel in opposite directions. One travels 55 mph and the other travels at an unknown speed. After 2 hours they are 220 miles apart. How fast is the second train (mph)?","a":"55","d":[{"t":"110","why":"gave the combined speed of both trains"},{"t":"165","why":"forgot to use the time"},{"t":"57","why":"arithmetic slip"}],"steps":["Distance = rate × time for each train. The distances add up to the total.","Equation: 55·2 + x·2 = 220","110 + 2x = 220, so x = 55"],"kind":"num","an":"55"},{"sec":"10.7","q":"A car leaves town traveling 50 mph. 3 hours later a second car leaves the same town on the same road at 60 mph. How many hours after the second car leaves does it catch up?","a":"15","d":[{"t":"18","why":"counted the first car’s time instead"},{"t":"5/2","why":"forgot the first car keeps driving"},{"t":"17","why":"arithmetic slip"}],"steps":["Let x be the second car’s travel time. The first car has been driving x + 3 hours.","Equation: 60x = 50(x + 3)","10x = 150, so x = 15"],"kind":"num","an":"15"},{"sec":"10.7","q":"Two trains leave the same station at the same time and travel in opposite directions. One travels 45 mph and the other travels at an unknown speed. After 2 hours they are 200 miles apart. How fast is the second train (mph)?","a":"55","d":[{"t":"100","why":"gave the combined speed of both trains"},{"t":"155","why":"forgot to use the time"},{"t":"145","why":"added the known speed instead of subtracting"}],"steps":["Distance = rate × time for each train. The distances add up to the total.","Equation: 45·2 + x·2 = 200","90 + 2x = 200, so x = 55"],"kind":"num","an":"55"},{"sec":"10.7","q":"How many liters of a 20% acid solution must be mixed with 20 liters of a 50% acid solution to make a 30% solution?","a":"40","d":[{"t":"60","why":"used the wrong difference of percents"},{"t":"20","why":"assumed equal amounts"},{"t":"42","why":"arithmetic slip"}],"steps":["Amount of acid in each part adds up to the acid in the mixture.","Equation: 0.20x + 0.50·20 = 0.30(x + 20)","Solve: x = 40 liters"],"kind":"num","an":"40"}]},{"sec":"10.8","title":"Linear Inequalities","items":[{"sec":"10.8","q":"4x + 8 \u003c 32","a":"(−∞, 6)","d":[{"t":"(6, ∞)","why":"reversed the sign when it should stay"},{"t":"(−∞, 10)","why":"sign error moving the constant"},{"t":"(−∞, −6)","why":"dropped the sign of the answer"}],"steps":["Subtract 8 on both sides: 4x \u003c 24","Divide both sides by 4.","x \u003c 6"],"kind":"mc","iv":[{"lo":null,"hi":"6","lc":false,"hc":false}],"ask":"in interval notation"},{"sec":"10.8","q":"3x − 4 \u003c −1","a":"(−∞, 1)","d":[{"t":"(1, ∞)","why":"reversed the sign when it should stay"},{"t":"(−∞, −5/3)","why":"sign error moving the constant"},{"t":"(−∞, −1)","why":"dropped the sign of the answer"}],"steps":["Add 4 on both sides: 3x \u003c 3","Divide both sides by 3.","x \u003c 1"],"kind":"mc","iv":[{"lo":null,"hi":"1","lc":false,"hc":false}],"ask":"in interval notation"},{"sec":"10.8","q":"−4x + 8 ≤ −20","a":"x ≥ 7","d":[{"t":"x ≤ 7","why":"forgot to reverse the sign when dividing by a negative"},{"t":"x ≥ 3","why":"sign error moving the constant"},{"t":"x ≥ −7","why":"dropped the sign of the answer"}],"steps":["Subtract 8 on both sides: −4x ≤ −28","Divide both sides by −4 and reverse the inequality sign because you divided by a negative number.","x ≥ 7"],"kind":"mc","iv":[{"lo":"7","hi":null,"lc":true,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"4x − 4 ≤ −x + 1","a":"x ≤ 1","d":[{"t":"x ≥ 1","why":"reversed the sign when it should stay"},{"t":"x ≤ −3/5","why":"sign error moving the constant"},{"t":"x ≤ 5/3","why":"added the x term instead of subtracting it"}],"steps":["Add x on both sides: 5x − 4 ≤ 1","Add 4: 5x ≤ 5","Divide by 5.","x ≤ 1"],"kind":"mc","iv":[{"lo":null,"hi":"1","lc":false,"hc":true}],"ask":"in inequality notation"},{"sec":"10.8","q":"2x − 9 \u003c 1","a":"(−∞, 5)","d":[{"t":"(5, ∞)","why":"reversed the sign when it should stay"},{"t":"(−∞, −4)","why":"sign error moving the constant"},{"t":"(−∞, −5)","why":"dropped the sign of the answer"}],"steps":["Add 9 on both sides: 2x \u003c 10","Divide both sides by 2.","x \u003c 5"],"kind":"mc","iv":[{"lo":null,"hi":"5","lc":false,"hc":false}],"ask":"in interval notation"},{"sec":"10.8","q":"3x + 7 > −x + 11","a":"x > 1","d":[{"t":"x \u003c 1","why":"reversed the sign when it should stay"},{"t":"x > 9/2","why":"sign error moving the constant"},{"t":"x > 2","why":"added the x term instead of subtracting it"}],"steps":["Add x on both sides: 4x + 7 > 11","Subtract 7: 4x > 4","Divide by 4.","x > 1"],"kind":"mc","iv":[{"lo":"1","hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"−3x − 5 ≥ −2x + 3","a":"x ≤ −8","d":[{"t":"x ≥ −8","why":"forgot to reverse the sign when dividing by a negative"},{"t":"x ≤ 2","why":"sign error moving the constant"},{"t":"x ≤ −8/5","why":"added the x term instead of subtracting it"}],"steps":["Add 2x on both sides: −x − 5 ≥ 3","Add 5: −x ≥ 8","Divide by −1 and reverse the sign (negative divisor).","x ≤ −8"],"kind":"mc","iv":[{"lo":null,"hi":"-8","lc":false,"hc":true}],"ask":"in inequality notation"},{"sec":"10.8","q":"2x + 3 ≥ −x − 15","a":"x ≥ −6","d":[{"t":"x ≤ −6","why":"reversed the sign when it should stay"},{"t":"x ≥ −4","why":"sign error moving the constant"},{"t":"x ≥ −18","why":"added the x term instead of subtracting it"}],"steps":["Add x on both sides: 3x + 3 ≥ −15","Subtract 3: 3x ≥ −18","Divide by 3.","x ≥ −6"],"kind":"mc","iv":[{"lo":"-6","hi":null,"lc":true,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"3x + 5 ≤ −2x + 30","a":"x ≤ 5","d":[{"t":"x ≥ 5","why":"reversed the sign when it should stay"},{"t":"x ≤ 7","why":"sign error moving the constant"},{"t":"x ≤ 25","why":"added the x term instead of subtracting it"}],"steps":["Add 2x on both sides: 5x + 5 ≤ 30","Subtract 5: 5x ≤ 25","Divide by 5.","x ≤ 5"],"kind":"mc","iv":[{"lo":null,"hi":"5","lc":false,"hc":true}],"ask":"in inequality notation"},{"sec":"10.8","q":"2x + 7 \u003c −7","a":"x \u003c −7","d":[{"t":"x > −7","why":"reversed the sign when it should stay"},{"t":"x \u003c 0","why":"sign error moving the constant"},{"t":"x \u003c 7","why":"dropped the sign of the answer"}],"steps":["Subtract 7 on both sides: 2x \u003c −14","Divide both sides by 2.","x \u003c −7"],"kind":"mc","iv":[{"lo":null,"hi":"-7","lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"−3x − 7 \u003c −1","a":"x > −2","d":[{"t":"x \u003c −2","why":"forgot to reverse the sign when dividing by a negative"},{"t":"x > 8/3","why":"sign error moving the constant"},{"t":"x > 2","why":"dropped the sign of the answer"}],"steps":["Add 7 on both sides: −3x \u003c 6","Divide both sides by −3 and reverse the inequality sign because you divided by a negative number.","x > −2"],"kind":"mc","iv":[{"lo":"-2","hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"4x + 3 ≤ 7","a":"(−∞, 1]","d":[{"t":"[1, ∞)","why":"reversed the sign when it should stay"},{"t":"(−∞, 5/2]","why":"sign error moving the constant"},{"t":"(−∞, −1]","why":"dropped the sign of the answer"}],"steps":["Subtract 3 on both sides: 4x ≤ 4","Divide both sides by 4.","x ≤ 1"],"kind":"mc","iv":[{"lo":null,"hi":"1","lc":false,"hc":true}],"ask":"in interval notation"},{"sec":"10.8","q":"4x − 9 \u003c −25","a":"x \u003c −4","d":[{"t":"x > −4","why":"reversed the sign when it should stay"},{"t":"x \u003c −17/2","why":"sign error moving the constant"},{"t":"x \u003c 4","why":"dropped the sign of the answer"}],"steps":["Add 9 on both sides: 4x \u003c −16","Divide both sides by 4.","x \u003c −4"],"kind":"mc","iv":[{"lo":null,"hi":"-4","lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"4x + 3 ≤ −x − 22","a":"x ≤ −5","d":[{"t":"x ≥ −5","why":"reversed the sign when it should stay"},{"t":"x ≤ −19/5","why":"sign error moving the constant"},{"t":"x ≤ −25/3","why":"added the x term instead of subtracting it"}],"steps":["Add x on both sides: 5x + 3 ≤ −22","Subtract 3: 5x ≤ −25","Divide by 5.","x ≤ −5"],"kind":"mc","iv":[{"lo":null,"hi":"-5","lc":false,"hc":true}],"ask":"in inequality notation"},{"sec":"10.8","q":"2x ≥ x + 5","a":"x ≥ 5","d":[{"t":"x ≤ 5","why":"reversed the sign when it should stay"},{"t":"x ≥ 5/3","why":"added the x term instead of subtracting it"},{"t":"x > 5","why":"confused open and closed endpoint"}],"steps":["Subtract x on both sides: x ≥ 5","Add 0: x ≥ 5","Divide by 1.","x ≥ 5"],"kind":"mc","iv":[{"lo":"5","hi":null,"lc":true,"hc":false}],"ask":"in inequality notation"},{"sec":"10.8","q":"−2x − 9 > −5","a":"(−∞, −2)","d":[{"t":"(−2, ∞)","why":"forgot to reverse the sign when dividing by a negative"},{"t":"(−∞, 7)","why":"sign error moving the constant"},{"t":"(−∞, 2)","why":"dropped the sign of the answer"}],"steps":["Add 9 on both sides: −2x > 4","Divide both sides by −2 and reverse the inequality sign because you divided by a negative number.","x \u003c −2"],"kind":"mc","iv":[{"lo":null,"hi":"-2","lc":false,"hc":false}],"ask":"in interval notation"}]},{"sec":"17.1","title":"Compound Inequalities","items":[{"sec":"17.1","q":"2x − 3 ≥ −9 and x + 2 \u003c 5","a":"[−3, 3)","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"(−3, 3]","why":"confused open and closed endpoints"},{"t":"[−2, 3)","why":"wrong endpoint"}],"steps":["Solve each inequality separately.","First: x ≥ −3. Second: x \u003c 3.","For “and”, keep only the numbers that satisfy both.","Answer: [−3, 3)"],"kind":"mc","iv":[{"lo":"-3","hi":"3","lc":true,"hc":false}],"ask":"in interval notation"},{"sec":"17.1","q":"2x − 3 > −11 and 2x + 2 ≤ 18","a":"(−4, 8]","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"[−4, 8)","why":"confused open and closed endpoints"},{"t":"(−8, 4]","why":"sign error"}],"steps":["Solve each inequality separately.","First: x > −4. Second: x ≤ 8.","For “and”, keep only the numbers that satisfy both.","Answer: (−4, 8]"],"kind":"mc","iv":[{"lo":"-4","hi":"8","lc":false,"hc":true}],"ask":"in interval notation"},{"sec":"17.1","q":"x + 1 \u003c 5 or x − 2 > 5","a":"(−∞, 4) ∪ (7, ∞)","d":[{"t":"[4, 7]","why":"treated “or” like “and” and used the wrong region"},{"t":"(−∞, 4] ∪ [7, ∞)","why":"confused open and closed endpoints"},{"t":"(−∞, 5) ∪ (7, ∞)","why":"wrong endpoint"}],"steps":["Solve each inequality separately.","First: x \u003c 4. Second: x > 7.","For “or”, include every number that satisfies at least one.","Answer: (−∞, 4) ∪ (7, ∞)"],"kind":"mc","iv":[{"lo":null,"hi":"4","lc":false,"hc":false},{"lo":"7","hi":null,"lc":false,"hc":false}],"ask":"in interval notation"},{"sec":"17.1","q":"x > −1 or x \u003c 4","a":"all real numbers","d":[{"t":"no solution","why":"mixed up the two cases"},{"t":"2 \u003c x \u003c 5","why":"picked an interval that does not match"},{"t":"x \u003c 2","why":"used only one of the pieces"}],"steps":["Picture each part on a number line.","An “and” statement needs numbers in both parts. An “or” statement needs numbers in at least one.","Answer: all real numbers"],"kind":"mc","iv":[{"lo":null,"hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.1","q":"2x + 1 ≤ −9 or 3x − 2 > 1","a":"x ≤ −5 or x > 1","d":[{"t":"−5 \u003c x ≤ 1","why":"treated “or” like “and” and used the wrong region"},{"t":"x \u003c −5 or x ≥ 1","why":"confused open and closed endpoints"},{"t":"x ≤ −4 or x > 1","why":"wrong endpoint"}],"steps":["Solve each inequality separately.","First: x ≤ −5. Second: x > 1.","For “or”, include every number that satisfies at least one.","Answer: x ≤ −5 or x > 1"],"kind":"mc","iv":[{"lo":null,"hi":"-5","lc":false,"hc":true},{"lo":"1","hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.1","q":"x − 3 ≥ 1 and 3x + 2 ≤ 23","a":"4 ≤ x ≤ 7","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"4 \u003c x \u003c 7","why":"confused open and closed endpoints"},{"t":"−7 \u003c x \u003c −4","why":"sign error"}],"steps":["Solve each inequality separately.","First: x ≥ 4. Second: x ≤ 7.","For “and”, keep only the numbers that satisfy both.","Answer: 4 ≤ x ≤ 7"],"kind":"mc","iv":[{"lo":"4","hi":"7","lc":true,"hc":true}],"ask":"in inequality notation"},{"sec":"17.1","q":"x − 3 ≥ −2 and x + 2 ≤ 5","a":"[1, 3]","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"(1, 3)","why":"confused open and closed endpoints"},{"t":"(−3, −1)","why":"sign error"}],"steps":["Solve each inequality separately.","First: x ≥ 1. Second: x ≤ 3.","For “and”, keep only the numbers that satisfy both.","Answer: [1, 3]"],"kind":"mc","iv":[{"lo":"1","hi":"3","lc":true,"hc":true}],"ask":"in interval notation"},{"sec":"17.1","q":"2x − 3 ≥ −5 and 3x + 2 ≤ 23","a":"[−1, 7]","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"(−1, 7)","why":"confused open and closed endpoints"},{"t":"(−7, 1)","why":"sign error"}],"steps":["Solve each inequality separately.","First: x ≥ −1. Second: x ≤ 7.","For “and”, keep only the numbers that satisfy both.","Answer: [−1, 7]"],"kind":"mc","iv":[{"lo":"-1","hi":"7","lc":true,"hc":true}],"ask":"in interval notation"},{"sec":"17.1","q":"x \u003c −2 and x > 1","a":"no solution","d":[{"t":"all real numbers","why":"mixed up the two cases"},{"t":"2 \u003c x \u003c 5","why":"picked an interval that does not match"},{"t":"x \u003c 2","why":"used only one of the pieces"}],"steps":["Picture each part on a number line.","An “and” statement needs numbers in both parts. An “or” statement needs numbers in at least one.","Answer: no solution"],"kind":"mc","iv":[],"ask":"in inequality notation"},{"sec":"17.1","q":"−21 ≤ 4x − 5 \u003c −9","a":"−4 ≤ x \u003c −1","d":[{"t":"−4 \u003c x ≤ −1","why":"confused open and closed endpoints"},{"t":"−16 ≤ x \u003c −4","why":"forgot to divide by the coefficient"},{"t":"1 \u003c x ≤ 4","why":"sign error"}],"steps":["Add 5 in all three parts.","Divide all three parts by 4.","Answer: −4 ≤ x \u003c −1"],"kind":"mc","iv":[{"lo":"-4","hi":"-1","lc":true,"hc":false}],"ask":"in inequality notation"},{"sec":"17.1","q":"x − 3 ≥ −5 and 3x + 2 ≤ 20","a":"−2 ≤ x ≤ 6","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"−2 \u003c x \u003c 6","why":"confused open and closed endpoints"},{"t":"−6 \u003c x \u003c 2","why":"sign error"}],"steps":["Solve each inequality separately.","First: x ≥ −2. Second: x ≤ 6.","For “and”, keep only the numbers that satisfy both.","Answer: −2 ≤ x ≤ 6"],"kind":"mc","iv":[{"lo":"-2","hi":"6","lc":true,"hc":true}],"ask":"in inequality notation"},{"sec":"17.1","q":"2x + 1 ≤ −1 or 2x − 2 ≥ 8","a":"x ≤ −1 or x ≥ 5","d":[{"t":"−1 \u003c x \u003c 5","why":"treated “or” like “and” and used the wrong region"},{"t":"x \u003c −1 or x > 5","why":"confused open and closed endpoints"},{"t":"x ≤ 0 or x ≥ 5","why":"wrong endpoint"}],"steps":["Solve each inequality separately.","First: x ≤ −1. Second: x ≥ 5.","For “or”, include every number that satisfies at least one.","Answer: x ≤ −1 or x ≥ 5"],"kind":"mc","iv":[{"lo":null,"hi":"-1","lc":false,"hc":true},{"lo":"5","hi":null,"lc":true,"hc":false}],"ask":"in inequality notation"},{"sec":"17.1","q":"x > 5 and x \u003c 2","a":"no solution","d":[{"t":"all real numbers","why":"mixed up the two cases"},{"t":"2 \u003c x \u003c 5","why":"picked an interval that does not match"},{"t":"x \u003c 2","why":"used only one of the pieces"}],"steps":["Picture each part on a number line.","An “and” statement needs numbers in both parts. An “or” statement needs numbers in at least one.","Answer: no solution"],"kind":"mc","iv":[],"ask":"in inequality notation"},{"sec":"17.1","q":"2x − 3 > −17 and x + 2 ≤ −1","a":"(−7, −3]","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"[−7, −3)","why":"confused open and closed endpoints"},{"t":"(3, 7]","why":"sign error"}],"steps":["Solve each inequality separately.","First: x > −7. Second: x ≤ −3.","For “and”, keep only the numbers that satisfy both.","Answer: (−7, −3]"],"kind":"mc","iv":[{"lo":"-7","hi":"-3","lc":false,"hc":true}],"ask":"in interval notation"},{"sec":"17.1","q":"−27 \u003c −3x − 6 ≤ −18","a":"[4, 7)","d":[{"t":"(4, 7]","why":"confused open and closed endpoints"},{"t":"[−21, −12)","why":"forgot to divide by the coefficient"},{"t":"(−7, −4]","why":"sign error"}],"steps":["Add 6 in all three parts.","Divide all three parts by −3 and reverse both signs (negative divisor).","Answer: [4, 7)"],"kind":"mc","iv":[{"lo":"4","hi":"7","lc":true,"hc":false}],"ask":"in interval notation"},{"sec":"17.1","q":"2x − 3 ≥ −15 and x + 2 \u003c −1","a":"[−6, −3)","d":[{"t":"all real numbers","why":"treated “and” like “or”"},{"t":"(−6, −3]","why":"confused open and closed endpoints"},{"t":"[3, 6)","why":"sign error"}],"steps":["Solve each inequality separately.","First: x ≥ −6. Second: x \u003c −3.","For “and”, keep only the numbers that satisfy both.","Answer: [−6, −3)"],"kind":"mc","iv":[{"lo":"-6","hi":"-3","lc":true,"hc":false}],"ask":"in interval notation"}]},{"sec":"17.3","title":"Absolute Value Equations and Inequalities","items":[{"sec":"17.3","q":"|2x + 2| \u003c −1","a":"no solution","d":[{"t":"all real numbers","why":"forgot absolute values are never negative"},{"t":"x = −3/2 or x = −1/2","why":"ignored the negative on the right side"},{"t":"−3/2 \u003c x \u003c −1/2","why":"ignored the negative on the right side"}],"steps":["An absolute value is never negative, so it can never be less than a negative number.","Answer: no solution"],"kind":"mc","iv":[],"ask":"in inequality notation"},{"sec":"17.3","q":"|x + 5| ≤ 11","a":"[−16, 6]","d":[{"t":"(−∞, −16] ∪ [6, ∞)","why":"used “or” (the outside) instead of between"},{"t":"(−16, 6)","why":"confused open and closed endpoints"},{"t":"[−6, 16]","why":"sign error"}],"steps":["“Less than”: write it as one chain: −11 ≤ x + 5 ≤ 11.","In all three parts, subtract 5 and then divide by 1.","Answer: [−16, 6]"],"kind":"mc","iv":[{"lo":"-16","hi":"6","lc":true,"hc":true}],"ask":"in interval notation"},{"sec":"17.3","q":"|x − 3| > 2","a":"x \u003c 1 or x > 5","d":[{"t":"1 \u003c x \u003c 5","why":"used “and” (between) instead of the outside"},{"t":"x ≤ 1 or x ≥ 5","why":"confused open and closed endpoints"},{"t":"x \u003c −5 or x > −1","why":"sign error"}],"steps":["“Greater than”: split into two cases: x − 3 \u003c −2 or x − 3 > 2.","Solve each: x \u003c 1 or x > 5.","Answer: x \u003c 1 or x > 5"],"kind":"mc","iv":[{"lo":null,"hi":"1","lc":false,"hc":false},{"lo":"5","hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|2x − 6| \u003c −4","a":"no solution","d":[{"t":"all real numbers","why":"forgot absolute values are never negative"},{"t":"x = 1 or x = 5","why":"ignored the negative on the right side"},{"t":"1 \u003c x \u003c 5","why":"ignored the negative on the right side"}],"steps":["An absolute value is never negative, so it can never be less than a negative number.","Answer: no solution"],"kind":"mc","iv":[],"ask":"in inequality notation"},{"sec":"17.3","q":"|2x − 5| ≤ 5","a":"[0, 5]","d":[{"t":"(−∞, 0] ∪ [5, ∞)","why":"used “or” (the outside) instead of between"},{"t":"(0, 5)","why":"confused open and closed endpoints"},{"t":"[−5, 0]","why":"sign error"}],"steps":["“Less than”: write it as one chain: −5 ≤ 2x − 5 ≤ 5.","In all three parts, add 5 and then divide by 2.","Answer: [0, 5]"],"kind":"mc","iv":[{"lo":"0","hi":"5","lc":true,"hc":true}],"ask":"in interval notation"},{"sec":"17.3","q":"|x + 4| − 2 > 5","a":"x \u003c −11 or x > 3","d":[{"t":"−11 \u003c x \u003c 3","why":"used “and” (between) instead of the outside"},{"t":"x ≤ −11 or x ≥ 3","why":"confused open and closed endpoints"},{"t":"x \u003c −3 or x > 11","why":"sign error"}],"steps":["Isolate the absolute value first: add 2 on both sides: |x + 4| > 7","“Greater than”: split into two cases: x + 4 \u003c −7 or x + 4 > 7.","Solve each: x \u003c −11 or x > 3.","Answer: x \u003c −11 or x > 3"],"kind":"mc","iv":[{"lo":null,"hi":"-11","lc":false,"hc":false},{"lo":"3","hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|4x + 8| + 5 \u003c 17","a":"(−5, 1)","d":[{"t":"(−∞, −5) ∪ (1, ∞)","why":"used “or” (the outside) instead of between"},{"t":"[−5, 1]","why":"confused open and closed endpoints"},{"t":"(−1, 5)","why":"sign error"}],"steps":["Isolate the absolute value first: subtract 5 on both sides: |4x + 8| \u003c 12","“Less than”: write it as one chain: −12 \u003c 4x + 8 \u003c 12.","In all three parts, subtract 8 and then divide by 4.","Answer: (−5, 1)"],"kind":"mc","iv":[{"lo":"-5","hi":"1","lc":false,"hc":false}],"ask":"in interval notation"},{"sec":"17.3","q":"|2x − 1| ≥ 11","a":"x ≤ −5 or x ≥ 6","d":[{"t":"−5 ≤ x ≤ 6","why":"used “and” (between) instead of the outside"},{"t":"x \u003c −5 or x > 6","why":"confused open and closed endpoints"},{"t":"x ≤ −6 or x ≥ 5","why":"sign error"}],"steps":["“Greater than”: split into two cases: 2x − 1 ≤ −11 or 2x − 1 ≥ 11.","Solve each: x ≤ −5 or x ≥ 6.","Answer: x ≤ −5 or x ≥ 6"],"kind":"mc","iv":[{"lo":null,"hi":"-5","lc":false,"hc":true},{"lo":"6","hi":null,"lc":true,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|2x − 6| > 2","a":"x \u003c 2 or x > 4","d":[{"t":"2 \u003c x \u003c 4","why":"used “and” (between) instead of the outside"},{"t":"x ≤ 2 or x ≥ 4","why":"confused open and closed endpoints"},{"t":"x \u003c −4 or x > −2","why":"sign error"}],"steps":["“Greater than”: split into two cases: 2x − 6 \u003c −2 or 2x − 6 > 2.","Solve each: x \u003c 2 or x > 4.","Answer: x \u003c 2 or x > 4"],"kind":"mc","iv":[{"lo":null,"hi":"2","lc":false,"hc":false},{"lo":"4","hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|2x + 7| − 2 = 3","a":"x = −6 or x = −1","d":[{"t":"x = −1","why":"only solved the positive case"},{"t":"x = −19/2 or x = −9/2","why":"subtracted b before dividing incorrectly"},{"t":"x = 1 or x = 6","why":"sign error"}],"steps":["Isolate the absolute value first: add 2 on both sides: |2x + 7| = 5","Split into two equations: 2x + 7 = 5 or 2x + 7 = −5","First: x = −1. Second: x = −6.","Answer: x = −6 or x = −1"],"kind":"mc","ask":"as a solution set"},{"sec":"17.3","q":"|x + 7| > 11","a":"(−∞, −18) ∪ (4, ∞)","d":[{"t":"(−18, 4)","why":"used “and” (between) instead of the outside"},{"t":"(−∞, −18] ∪ [4, ∞)","why":"confused open and closed endpoints"},{"t":"(−∞, −4) ∪ (18, ∞)","why":"sign error"}],"steps":["“Greater than”: split into two cases: x + 7 \u003c −11 or x + 7 > 11.","Solve each: x \u003c −18 or x > 4.","Answer: (−∞, −18) ∪ (4, ∞)"],"kind":"mc","iv":[{"lo":null,"hi":"-18","lc":false,"hc":false},{"lo":"4","hi":null,"lc":false,"hc":false}],"ask":"in interval notation"},{"sec":"17.3","q":"|x − 5| \u003c 9","a":"−4 \u003c x \u003c 14","d":[{"t":"x \u003c −4 or x > 14","why":"used “or” (the outside) instead of between"},{"t":"−4 ≤ x ≤ 14","why":"confused open and closed endpoints"},{"t":"−14 \u003c x \u003c 4","why":"sign error"}],"steps":["“Less than”: write it as one chain: −9 \u003c x − 5 \u003c 9.","In all three parts, add 5 and then divide by 1.","Answer: −4 \u003c x \u003c 14"],"kind":"mc","iv":[{"lo":"-4","hi":"14","lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|x + 4| \u003c 2","a":"−6 \u003c x \u003c −2","d":[{"t":"x \u003c −6 or x > −2","why":"used “or” (the outside) instead of between"},{"t":"−6 ≤ x ≤ −2","why":"confused open and closed endpoints"},{"t":"2 \u003c x \u003c 6","why":"sign error"}],"steps":["“Less than”: write it as one chain: −2 \u003c x + 4 \u003c 2.","In all three parts, subtract 4 and then divide by 1.","Answer: −6 \u003c x \u003c −2"],"kind":"mc","iv":[{"lo":"-6","hi":"-2","lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|x − 1| > −2","a":"all real numbers","d":[{"t":"no solution","why":"forgot absolute values are never negative"},{"t":"x = −1 or x = 3","why":"ignored the negative on the right side"},{"t":"−1 \u003c x \u003c 3","why":"ignored the negative on the right side"}],"steps":["An absolute value is never negative, so it is always greater than a negative number.","Answer: all real numbers"],"kind":"mc","iv":[{"lo":null,"hi":null,"lc":false,"hc":false}],"ask":"in inequality notation"},{"sec":"17.3","q":"|2x − 1| − 3 = 4","a":"x = −3 or x = 4","d":[{"t":"x = 4","why":"only solved the positive case"},{"t":"x = −5/2 or x = 9/2","why":"subtracted b before dividing incorrectly"},{"t":"x = −4 or x = 3","why":"sign error"}],"steps":["Isolate the absolute value first: add 3 on both sides: |2x − 1| = 7","Split into two equations: 2x − 1 = 7 or 2x − 1 = −7","First: x = 4. Second: x = −3.","Answer: x = −3 or x = 4"],"kind":"mc","ask":"as a solution set"},{"sec":"17.3","q":"3|3x + 6| ≥ 36","a":"x ≤ −6 or x ≥ 2","d":[{"t":"−6 ≤ x ≤ 2","why":"used “and” (between) instead of the outside"},{"t":"x \u003c −6 or x > 2","why":"confused open and closed endpoints"},{"t":"x ≤ −2 or x ≥ 6","why":"sign error"}],"steps":["Isolate the absolute value first: divide both sides by 3: |3x + 6| ≥ 12","“Greater than”: split into two cases: 3x + 6 ≤ −12 or 3x + 6 ≥ 12.","Solve each: x ≤ −6 or x ≥ 2.","Answer: x ≤ −6 or x ≥ 2"],"kind":"mc","iv":[{"lo":null,"hi":"-6","lc":false,"hc":true},{"lo":"2","hi":null,"lc":true,"hc":false}],"ask":"in inequality notation"}]}],"concepts":[{"sec":"10.2","t":"Steps for solving a linear equation","b":"1) Distribute. 2) Combine like terms on each side. 3) Add or subtract to get the x terms on one side and numbers on the other. 4) Divide by the coefficient. 5) Check in the original equation.","ex":"3(x + 2) = 2x + 9 → 3x + 6 = 2x + 9 → x = 3","pg":605},{"sec":"10.3","t":"Equations with fractions","b":"Multiply every term on both sides by the least common denominator (LCD) to clear the fractions, then solve as usual.","ex":"x/2 + x/3 = 5. Multiply by 6: 3x + 2x = 30, so x = 6","pg":612},{"sec":"10.6","t":"Literal equations","b":"Solve for one letter while treating every other letter like a number. Undo operations around the letter you want, in reverse order.","ex":"d = rt, solve for t: divide both sides by r, so t = d/r","pg":640},{"sec":"10.4","t":"Turning words into algebra","b":"“More than” means add. “Less than” and “decreased by” mean subtract. “Times” and “twice” mean multiply. “Is” and “equals” mean =. Watch the order with “less than”.","ex":"5 less than twice a number is 9 → 2x − 5 = 9 → x = 7","pg":622},{"sec":"10.4","t":"Consecutive integers","b":"Consecutive integers: x, x + 1, x + 2. Consecutive even or odd integers: x, x + 2, x + 4.","ex":"Three consecutive integers add to 15: x + (x + 1) + (x + 2) = 15 → 4, 5, 6","pg":623},{"sec":"10.7","t":"Distance, rate, time","b":"distance = rate × time. Opposite directions from one point: the distances add. Catch-up problems: the distances are equal when one starts later, so the earlier traveler has the extra time.","ex":"Two trains at 50 and 60 mph in opposite directions are 330 miles apart after 3 hours: 50(3) + 60(3) = 330","pg":653},{"sec":"10.7","t":"Mixture problems","b":"(amount) × (strength) for each part adds up to (amount) × (strength) of the mixture. Write the pure amount of the ingredient in each part.","ex":"x liters of 20% mixed with 10 liters of 50% makes 30%: 0.20x + 0.50(10) = 0.30(x + 10) → x = 20","pg":651},{"sec":"10.8","t":"The inequality flip rule","b":"When you multiply or divide both sides of an inequality by a negative number, reverse the inequality sign. Adding or subtracting never reverses it.","ex":"−2x > 6 → x \u003c −3. Also 2 \u003c 5 becomes −2 > −5 when multiplied by −1","pg":669},{"sec":"10.8","t":"Interval notation","b":"Parentheses ( ) for an open endpoint (not included) and always for ∞ and −∞. Brackets [ ] for a closed endpoint (included).","ex":"x ≥ 2 is [2, ∞). x \u003c 5 is (−∞, 5). −1 \u003c x ≤ 4 is (−1, 4]","pg":662},{"sec":"10.8","t":"Infinity always gets a parenthesis","b":"∞ and −∞ are not numbers you can reach, so they always use a parenthesis, never a bracket.","ex":"x ≥ 2 is [2, ∞), not [2, ∞]","pg":664},{"sec":"17.1","t":"“And” compound inequality","b":"Both statements must be true, so keep only the overlap (intersection). A chain like a \u003c expression \u003c b is an “and”: solve all three parts at once.","ex":"x > 1 and x \u003c 4 → (1, 4)","pg":1114},{"sec":"17.1","t":"“Or” compound inequality","b":"At least one statement must be true, so include everything from both (union).","ex":"x \u003c 1 or x > 4 → (−∞, 1) ∪ (4, ∞)","pg":1114},{"sec":"17.1","t":"Solving a chain inequality","b":"Do the same step to all three parts. If you divide by a negative number, reverse both signs and swap the ends so the smaller number is on the left.","ex":"−4 \u003c 3 − 2x ≤ 9 → −7 \u003c −2x ≤ 6 → −3 ≤ x \u003c 7/2","pg":1119},{"sec":"17.3","t":"|expression| \u003c a (a > 0)","b":"Distance from zero is less than a, so the expression is between −a and a. This is an “and”: −a \u003c expression \u003c a.","ex":"|x| \u003c 3 → −3 \u003c x \u003c 3","pg":1148},{"sec":"17.3","t":"|expression| > a (a > 0)","b":"Distance from zero is more than a, so the expression is outside. This is an “or”: expression \u003c −a or expression > a.","ex":"|x| > 3 → x \u003c −3 or x > 3","pg":1148},{"sec":"17.3","t":"|expression| = a","b":"The expression equals a or equals −a. Solve both equations. If a is negative there is no solution.","ex":"|2x − 1| = 5 → 2x − 1 = 5 or 2x − 1 = −5 → x = 3 or x = −2","pg":1141},{"sec":"17.3","t":"Absolute value against a negative number","b":"An absolute value is never negative. So |expression| \u003c negative has no solution, and |expression| > negative is true for all real numbers.","ex":"|x| \u003c −1 has no solution. |x| > −1 is all real numbers","pg":1149}],"teach":[{"id":"a_flip","topic":"Why does the inequality sign flip?","friend":"Your friend says: “Why did my teacher turn the sign around when we divided by −2?”","points":[{"t":"Multiplying or dividing both sides by a negative number reverses the inequality sign","kw":["negative","flip","reverse","switch","turn"]},{"t":"Example: 2 \u003c 5, but multiplying by −1 gives −2 > −5. The order reverses","kw":["2 \u003c 5","-2","−2","example","5","number line"]},{"t":"Adding or subtracting a number does not flip the sign","kw":["add","subtract","plus","minus","not flip","doesn't","does not"]}]},{"id":"a_solve","topic":"How to solve a linear equation","friend":"Your friend asks: “I never know what to do first with 3(x + 2) = 2x + 9.”","points":[{"t":"Distribute and combine like terms first","kw":["distribute","parenthes","like terms","multiply out"]},{"t":"Do the same thing to both sides to get x terms on one side and numbers on the other","kw":["both sides","same","balance","opposite","inverse"]},{"t":"Divide by the coefficient, then check the answer in the original equation","kw":["divide","coefficient","check","plug","substitute"]}]},{"id":"a_abs","topic":"Absolute value inequalities","friend":"Your friend asks: “How do I know if |x| \u003c 3 is ‘and’ or ‘or’?”","points":[{"t":"Absolute value is distance from zero","kw":["distance","zero","away from 0"]},{"t":"|x| \u003c a means between −a and a, so it is an “and” (one chain)","kw":["less","between","and","chain","\u003c"]},{"t":"|x| > a means outside: x \u003c −a or x > a","kw":["greater","outside","or","two",">"]},{"t":"|expression| compared to a negative number: \u003c has no solution, > is all real numbers","kw":["negative","no solution","all real","never"]}]},{"id":"a_lit","topic":"Solving a literal equation","friend":"Your friend asks: “How can you solve A = ½bh for h when there are so many letters?”","points":[{"t":"Treat the other letters like numbers","kw":["like numbers","treat","constant","other letters","pretend"]},{"t":"Undo the operations around the letter, the same way as with numbers","kw":["undo","inverse","opposite","both sides","divide","multiply"]},{"t":"Result: h = 2A/b","kw":["2a/b","2a","h =","2 times"]}]},{"id":"a_word","topic":"Setting up a word problem","friend":"Your friend asks: “Three consecutive integers add to 33. How do I even start?”","points":[{"t":"Let x stand for the unknown (the smallest integer)","kw":["let x","variable","unknown","smallest"]},{"t":"Consecutive integers are x, x + 1, x + 2","kw":["x + 1","x+1","next","one more"]},{"t":"Write an equation from the sentence, solve it, and answer the question that was asked","kw":["equation","solve","sum","add","check","answer"]}]}],"plan":[{"d":"Jan. 12","s":["10.2","10.3"],"t":"Syllabus overview, 10.2 Solving Linear Equations, 10.3 Linear Equations with Fractions"},{"d":"Jan. 14","s":["10.6","10.4","10.7"],"t":"10.6 Literal Equations and Formulas, 10.4 Intro to Problem Solving, 10.7 Mixture Applications and Uniform Motion"},{"d":"Jan. 19","s":["10.8","17.1"],"t":"10.8 Linear Inequalities, 17.1 Compound Inequalities"},{"d":"Jan. 21","s":["17.3"],"t":"17.3 Absolute Value Inequalities, review for Test 1"},{"d":"Jan. 26","s":[],"t":"TEST 1: Chapter 10 and 17.1, 17.3 topics"},{"d":"Jan. 28","s":[],"t":"11.2 Linear Equations in 2 Variables, 11.3 Slope of a Line"},{"d":"Feb. 2","s":[],"t":"11.4 Slope-Intercept Form, 11.5 Point-Slope Form"},{"d":"Feb. 4","s":[],"t":"12.2 Systems by Substitution, 12.3 Systems by Addition/Elimination"},{"d":"Feb. 9","s":[],"t":"12.4 Applications of Systems of Equations"},{"d":"Feb. 11","s":[],"t":"12.1 Systems by Graphing, 17.5 Linear Inequalities in 2 Variables, review of Chapters 11 and 12"},{"d":"Feb. 16","s":[],"t":"TEST 2: Chapters 11 and 12 topics"},{"d":"Feb. 18","s":[],"t":"14.1 GCF and Factoring by Grouping, 14.2 Factoring Trinomials, 14.4 Factoring Trinomials (AC method)"},{"d":"Feb. 23","s":[],"t":"14.5 Difference of Squares, 14.6 Sum and Difference of Cubes"},{"d":"Feb. 25","s":[],"t":"14.7 Solving Quadratic Equations, 14.8 Applications of Quadratics"},{"d":"Mar. 2","s":[],"t":"Test 3 review: Chapter 14"},{"d":"Mar. 4","s":[],"t":"TEST 3: Chapter 14 topics"},{"d":"Mar. 9","s":[],"t":"15.1 Intro to Rational Expressions, 15.2 Multiplying and Dividing Rational Expressions"},{"d":"Mar. 11","s":[],"t":"15.4 Adding and Subtracting Rational Expressions, 15.5 Complex Fractions"},{"d":"Mar. 23","s":[],"t":"15.3 Least Common Multiple, 15.6 Solving Rational Equations"},{"d":"Mar. 25","s":[],"t":"Review: Chapter 15 topics"},{"d":"Mar. 20","s":[],"t":"TEST 4: Chapter 15 topics (date as written; it comes before Mar. 23 and 25, so it is probably a typo)"},{"d":"Apr. 1","s":[],"t":"18.1 Definition of nth Root, 18.2 Rational Exponents, 18.3 Simplifying Radical Expressions"},{"d":"Apr. 6","s":[],"t":"18.5 Multiplying Radicals, 18.6 Dividing and Rationalizing Radicals"},{"d":"Apr. 8","s":[],"t":"18.4 Adding and Subtracting Radicals, 18.7 Solving Radical Equations"},{"d":"Apr. 13","s":[],"t":"18.8 Complex Numbers, 19.2 Quadratic Formula"},{"d":"Apr. 15","s":[],"t":"19.1 Square-Root Method and Completing the Square"},{"d":"Apr. 20","s":[],"t":"Review: Chapters 18, 19.1 and 19.2"},{"d":"Apr. 22","s":[],"t":"TEST 5: Chapter 18, 19.1 and 19.2 topics"},{"d":"Apr. 27","s":[],"t":"Final exam review"},{"d":"Apr. 29","s":[],"t":"FINAL EXAM (cumulative, on campus in Brooksville)"}],"tests":{"10.2":1,"10.3":1,"10.4":1,"10.6":1,"10.7":1,"10.8":1,"17.1":1,"17.3":1},"book":{"10.2":{"name":"10.2 Solving Linear Equations","pg":603,"ok":true},"10.3":{"name":"10.3 Linear Equations: Clearing Fractions and Decimals","pg":612,"ok":true},"10.4":{"name":"10.4 Applications of Linear Equations: Introduction to Problem Solving","pg":621,"ok":true},"10.6":{"name":"10.6 Formulas and Applications of Geometry","pg":640,"ok":true},"10.7":{"name":"10.7 Mixture Applications and Uniform Motion","pg":651,"ok":true},"10.8":{"name":"10.8 Linear Inequalities","pg":662,"ok":true},"17.1":{"name":"17.1 Compound Inequalities","pg":1114,"ok":true},"17.3":{"name":"17.3 Absolute Value Equations (p. 1140) and 17.4 Absolute Value Inequalities (p. 1147)","pg":1140,"ok":true}}};</script>
+<script>
+// MAT 1033 Intermediate Algebra study app. Phone first. Every practice answer was re-checked by SymPy at build time.
+'use strict';
+const D = window.DATA;
+const KEY = 'mat1033.v1';
+const TITLES = {}; D.bank.forEach(s => TITLES[s.sec] = s.title);
+const ITEMS = [];
+D.bank.forEach(s => s.items.forEach(it => { it.id = 'p' + hash(it.q + it.a); ITEMS.push(it); }));
+D.concepts.forEach(c => c.id = 'c' + hash(c.t));
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+function hash(s) { let x = 5381; for (const c of s) x = ((x << 5) + x + c.charCodeAt(0)) | 0; return (x >>> 0).toString(36); }
+const $ = (s, r = document) => r.querySelector(s);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ---------- exact fractions ----------
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+class Q {
+  constructor(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; this.n = n / g; this.d = d / g; }
+  add(o) { return new Q(this.n * o.d + o.n * this.d, this.d * o.d); }
+  sub(o) { return this.add(new Q(-o.n, o.d)); }
+  mul(o) { return new Q(this.n * o.n, this.d * o.d); }
+  div(o) { return new Q(this.n * o.d, this.d * o.n); }
+  is(n) { return this.n === n && this.d === 1; }
+  get int() { return this.d === 1; }
+  get val() { return this.n / this.d; }
+  toString() { const s = this.n < 0 ? '\u2212' : ''; return s + (this.d === 1 ? Math.abs(this.n) : `${Math.abs(this.n)}/${this.d}`); }
+}
+function parseNum(s) {
+  s = String(s).trim().replace(/\u2212/g, '-').replace(/^x\s*=\s*/i, '').replace(/\s+/g, '');
+  let m;
+  if ((m = s.match(/^(-?\d+)\/(-?\d+)$/)) && +m[2] !== 0) return new Q(+m[1], +m[2]);
+  if ((m = s.match(/^-?\d+$/))) return new Q(+s, 1);
+  if ((m = s.match(/^(-?)(\d*)\.(\d+)$/))) { const den = Math.pow(10, m[3].length); return new Q((m[1] ? -1 : 1) * (+(m[2] || '0') * den + +m[3]), den); }
+  return null;
+}
+
+// ---------- storage ----------
+let S = {q: {}, days: [], tot: {a: 0, r: 0}, cards: {}, teach: {}, mode: 'choices', labs: {bal: 0, nl: 0}};
+let storageOK = true;
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) { storageOK = false; }
+function save() { const t = today(); if (!S.days.includes(t)) S.days.push(t); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storageOK = false; } }
+function streak() {
+  let n = 0; const d = new Date(); const has = x => S.days.includes(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`);
+  if (!has(d)) d.setDate(d.getDate() - 1);
+  while (has(d)) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+// ---------- routing ----------
+let ui = {view: 'home', sub: null};
+const root = $('#app');
+function go(view, sub) { ui = {view, sub: sub || null}; window.scrollTo(0, 0); render(); }
+function render() {
+  root.replaceChildren();
+  root.append(({home: vHome, quiz: vQuiz, labs: vLabs, cards: vCards, teach: vTeach, plan: vPlan})[ui.view]());
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === ui.view ? 'page' : 'false'));
+  try { window.claude?.hot?.snapshot(() => ({view: ui.view})); } catch (e) {}
+}
+const secStats = sec => {
+  const it = ITEMS.filter(x => x.sec === sec); const done = it.filter(x => S.q[x.id] && S.q[x.id].last === 1).length;
+  return {n: it.length, done, pct: it.length ? Math.round(100 * done / it.length) : 0};
+};
+const overall = () => { const d = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 1).length; return Math.round(100 * d / ITEMS.length); };
+
+// ---------- dates (as written in the syllabus; year assumed 2027) ----------
+const MON = {Jan: 0, Feb: 1, Mar: 2, Apr: 3};
+const YEAR = 2027;
+function dateOf(label) { const m = label.match(/^([A-Za-z]{3})\.?\s+(\d+)/); return new Date(YEAR, MON[m[1]], +m[2]); }
+const dayDiff = d => Math.round((d - new Date(new Date().setHours(0, 0, 0, 0))) / 864e5);
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const TESTS = D.plan.filter(p => /^(TEST|FINAL)/.test(p.t)).map(p => ({label: p.d, d: dateOf(p.d), name: p.t.startsWith('FINAL') ? 'Final exam' : p.t.match(/^TEST \d/)[0].replace('TEST', 'Test'), t: p.t}));
+const nextTest = () => TESTS.find(t => dayDiff(t.d) >= 0) || null;
+
+// ---------- HOME ----------
+function vHome() {
+  const nt = nextTest(), acc = S.tot.a ? Math.round(100 * S.tot.r / S.tot.a) : null;
+  const missed = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 0).length;
+  return h('div', {class: 'stack'},
+    h('header', {class: 'hero'}, h('p', {class: 'eyebrow'}, 'MAT 1033 \u00b7 Intermediate Algebra'), h('h1', {}, 'Algebra bench'),
+      h('p', {class: 'muted'}, 'Test 1 material is loaded: Chapter 10 and sections 17.1 and 17.3. Every answer was checked by a computer algebra system.')),
+    nt && h('button', {class: 'tile wide examcard', onclick: () => go('plan')}, h('span', {class: 'eyebrow'}, `${nt.name} \u00b7 ${nt.label} (date not confirmed)`), h('b', {}, `About ${dayDiff(nt.d)} days away`), h('span', {}, 'The syllabus dates look like last year\u2019s calendar. Tap to see why, and how you are graded.')),
+    h('div', {class: 'stats'}, stat(streak(), 'day streak'), stat(acc == null ? '\u2014' : acc + '%', 'answered right'), stat(overall() + '%', 'items mastered')),
+    h('h2', {}, 'Sections'),
+    ...D.bank.map(s => { const st = secStats(s.sec), bk = D.book[s.sec];
+      return h('section', {class: 'card'}, h('div', {class: 'row'}, h('span', {class: 'tag'}, s.sec), h('span', {class: 'muted small'}, `${st.pct}% mastered`)),
+        h('h3', {}, s.title), h('div', {class: 'bar'}, h('i', {style: `width:${st.pct}%`})),
+        h('p', {class: 'muted small'}, `${st.n} problems \u00b7 book: ${bk.name}, p. ${bk.pg}`),
+        h('button', {class: 'btn primary', onclick: () => go('quiz', {run: {sec: s.sec}})}, 'Practice'));
+    }),
+    h('h2', {}, 'Jump in'),
+    h('div', {class: 'grid2'},
+      h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'test'}})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed, graded at the end')),
+      h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'misses'}})}, h('b', {}, 'Review misses'), h('span', {}, missed + ' to fix')),
+      h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Balance tiles, number line')),
+      h('button', {class: 'tile', onclick: () => go('teach')}, h('b', {}, 'Teach it'), h('span', {}, 'Explain it to a friend'))),
+    h('p', {class: 'muted small'}, storageOK ? 'Progress saves on this device in this browser.' : 'This browser blocked saving, so progress resets when you close the page.'));
+}
+const stat = (n, l) => h('div', {class: 'stat'}, h('b', {}, String(n)), h('span', {}, l));
+
+// ---------- PRACTICE ----------
+let run = null;
+function vQuiz() {
+  if (ui.sub && ui.sub.run && !run) startRun(ui.sub.run);
+  ui.sub = null;
+  if (!run) return menu();
+  return run.finished ? results() : question();
+}
+function menu() {
+  const modes = [['choices', 'Choices'], ['type', 'Type answer'], ['paper', 'Paper first']];
+  return h('div', {class: 'stack'}, h('h1', {}, 'Practice'),
+    h('p', {class: 'muted'}, 'Real tests may not give answer choices, so once a topic feels familiar, also practice with Type answer or Paper first.'),
+    h('div', {class: 'seg'}, modes.map(([k, l]) => h('button', {'aria-pressed': String(S.mode === k), onclick: () => { S.mode = k; save(); render(); }}, l))),
+    h('p', {class: 'muted small'}, S.mode === 'choices' ? 'Pick from four answers. Wrong choices name the mistake that leads to them.' : S.mode === 'type' ? 'Type the number. Fractions like 3/2 and decimals both work. Items whose answer is not a single number still use choices.' : 'Work it out on paper, then reveal the answer and steps and mark yourself.'),
+    h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'test'})}, h('b', {}, 'Test 1 practice test'), h('span', {}, '20 mixed problems \u00b7 choices \u00b7 graded at the end')),
+    h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, 'Problems you got wrong last time')),
+    ...D.bank.map(s => h('button', {class: 'tile wide', onclick: () => startRunGo({sec: s.sec})}, h('b', {}, `${s.sec} ${s.title}`), h('span', {}, `${secStats(s.sec).done} of ${s.items.length} mastered \u00b7 book p. ${D.book[s.sec].pg}`))));
+}
+function startRunGo(o) { startRun(o); render(); }
+function startRun(o) {
+  let pool, n = 10, test = false, title;
+  if (o.mode === 'test') { pool = ITEMS; n = 20; test = true; title = 'Test 1 practice test'; }
+  else if (o.mode === 'misses') { pool = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 0); title = 'Review misses'; }
+  else { pool = ITEMS.filter(x => x.sec === o.sec); title = `${o.sec} ${TITLES[o.sec]}`; }
+  pool = shuffle(pool).slice(0, n);
+  if (!pool.length) { run = null; return; }
+  run = {title, test, o, items: pool.map(x => ({x, opts: shuffle([{t: x.a, ok: true}, ...x.d.map(d => ({t: d.t, why: d.why}))]), pick: null, typed: '', revealed: false, ok: null})), i: 0, finished: false};
+}
+function promptOf(x) {
+  if (x.sec === '10.2' || x.sec === '10.3') return 'Solve for x:';
+  if (x.ask) return `Solve, and write the answer ${x.ask}:`;
+  return null;
+}
+function modeFor(x) { return run.test ? 'choices' : S.mode === 'type' && x.kind === 'num' ? 'type' : S.mode === 'type' ? 'choices' : S.mode; }
+function question() {
+  const it = run.items[run.i], x = it.x, mode = modeFor(x), done = it.ok != null;
+  const el = h('div', {class: 'stack'},
+    h('div', {class: 'row'}, h('span', {class: 'tag'}, x.sec + ' ' + TITLES[x.sec].split(' ')[0]), h('span', {class: 'muted small'}, `${run.i + 1} / ${run.items.length}`)),
+    h('div', {class: 'bar'}, h('i', {style: `width:${100 * run.i / run.items.length}%`})),
+    promptOf(x) && h('p', {class: 'muted'}, promptOf(x)), h('p', {class: 'qtext'}, x.q));
+  if (mode === 'choices') {
+    el.append(h('div', {class: 'opts'}, it.opts.map((o, k) => {
+      let cls = 'opt';
+      if (done && !run.test) { if (o.ok) cls += ' right'; else if (k === it.pick) cls += ' wrong'; } else if (it.pick === k) cls += ' picked';
+      return h('button', {class: cls, disabled: done && !run.test ? '' : null, onclick: () => choose(k)}, o.t);
+    })));
+  } else if (mode === 'type') {
+    if (!done) {
+      const inp = h('input', {class: 'typed', id: 'ans', type: 'text', inputmode: 'text', autocomplete: 'off', placeholder: 'Your answer, like 4 or \u22123/2', value: it.typed, oninput: e => { it.typed = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') checkTyped(); }});
+      el.append(inp, h('button', {class: 'btn primary', onclick: checkTyped}, 'Check'));
+    } else el.append(h('p', {class: 'qtext'}, 'You typed: ' + (it.typed || '\u2014')));
+  } else {
+    if (!it.revealed) el.append(h('p', {class: 'muted'}, 'Work it out on paper first.'), h('button', {class: 'btn primary', onclick: () => { it.revealed = true; render(); }}, 'Reveal answer and steps'));
+    else if (!done) el.append(...reveal(x), h('p', {}, 'How did you do?'), h('div', {class: 'row gap'}, h('button', {class: 'btn bad', onclick: () => selfMark(false)}, 'I missed it'), h('button', {class: 'btn good', onclick: () => selfMark(true)}, 'I got it')));
+  }
+  if (done && !run.test) { el.append(feedback(it)); }
+  if (done || (run.test && it.pick != null)) el.append(h('button', {class: 'btn primary', onclick: next}, run.i + 1 === run.items.length ? 'See results' : 'Next'));
+  return el;
+}
+const reveal = x => [h('section', {class: 'card'}, h('b', {}, 'Answer: ' + x.a), h('ol', {class: 'steps'}, x.steps.map(s => h('li', {}, s))), checked(x))];
+const checked = x => h('p', {class: 'small muted'}, h('span', {class: 'tag'}, 'checked'), ' This question and answer were re-solved by a computer algebra system.');
+function feedback(it) {
+  const x = it.x, good = it.ok;
+  const chosen = it.pick != null ? it.opts[it.pick] : null;
+  return h('section', {class: 'card fb ' + (good ? 'good' : 'bad')}, h('b', {}, good ? 'Correct' : 'Not quite'),
+    !good && chosen && chosen.why && h('p', {}, `That choice comes from this mistake: ${chosen.why}.`),
+    !good && h('p', {class: 'right-text'}, 'Answer: ' + x.a),
+    h('p', {class: 'muted small'}, 'Steps'), h('ol', {class: 'steps'}, x.steps.map(s => h('li', {}, s))), checked(x));
+}
+function choose(k) {
+  const it = run.items[run.i]; if (it.ok != null && !run.test) return;
+  it.pick = k; it.ok = !!it.opts[k].ok;
+  if (!run.test) record(it);
+  render();
+}
+function checkTyped() {
+  const it = run.items[run.i]; const got = parseNum(it.typed), want = parseNum(it.x.an);
+  if (!got) { alert_('Type a number such as 4, \u22123/2 or 1.5.'); return; }
+  it.ok = got.n === want.n && got.d === want.d; record(it); render();
+}
+function selfMark(ok) { const it = run.items[run.i]; it.ok = ok; record(it); render(); }
+function record(it) {
+  const s = S.q[it.x.id] || {seen: 0, right: 0, last: null}; s.seen++; if (it.ok) s.right++; s.last = it.ok ? 1 : 0; S.q[it.x.id] = s;
+  S.tot.a++; if (it.ok) S.tot.r++; save();
+}
+function next() {
+  const it = run.items[run.i]; if (run.test && it.ok == null) it.ok = false;
+  if (run.test) record(it);
+  if (run.i + 1 >= run.items.length) run.finished = true; else run.i++;
+  render();
+}
+let note = '';
+function alert_(m) { note = m; const e = $('#note'); if (e) e.textContent = m; else root.prepend(h('p', {id: 'note', class: 'right-text'}, m)); }
+function results() {
+  const n = run.items.length, right = run.items.filter(i => i.ok).length, pct = Math.round(100 * right / n), wrong = run.items.filter(i => !i.ok);
+  return h('div', {class: 'stack'}, h('h1', {}, run.title),
+    h('section', {class: 'card center'}, h('p', {class: 'big'}, `${right} / ${n}`), h('p', {class: 'muted'}, `${pct}%` + (pct === 100 ? ' \u2014 perfect' : pct >= 90 ? ' \u2014 A range' : ' \u2014 keep going'))),
+    wrong.length ? h('h2', {}, 'Review what you missed') : h('p', {}, 'No misses.'),
+    ...wrong.map(it => h('section', {class: 'card'}, h('b', {}, (promptOf(it.x) ? promptOf(it.x) + ' ' : '') + it.x.q), h('p', {class: 'right-text'}, 'Answer: ' + it.x.a),
+      it.pick != null && it.opts[it.pick] && it.opts[it.pick].why && h('p', {class: 'muted small'}, 'Your choice: ' + it.opts[it.pick].t + ' \u2014 ' + it.opts[it.pick].why),
+      h('ol', {class: 'steps'}, it.x.steps.map(s => h('li', {}, s))))),
+    h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { run = null; render(); }}, 'Menu'),
+      h('button', {class: 'btn primary', onclick: () => { const o = run.o; run = null; startRun(o); render(); }}, 'Go again')));
+}
+
+// ---------- LABS ----------
+let lab = null;
+function vLabs() {
+  if (lab === 'bal') return labBal();
+  if (lab === 'nl') return labNl();
+  const tile = (id, t, d) => h('button', {class: 'tile wide', onclick: () => { lab = id; render(); }}, h('b', {}, t), h('span', {}, d));
+  return h('div', {class: 'stack'}, h('h1', {}, 'Labs'), h('p', {class: 'muted'}, 'Learn by doing. Try a move, see what it does, undo it, try another.'),
+    tile('bal', 'Balance and tiles', 'Do the same thing to both sides until x is alone'),
+    tile('nl', 'Number-line builder', 'Graph inequality answers: place dots, then shade'));
+}
+const back = () => h('button', {class: 'linkbtn', onclick: () => { lab = null; render(); }}, '\u2190 All labs');
+
+// ---- Balance lab
+let bal = null;
+function newBal(level) {
+  const nz = () => { let v; do v = Math.floor(Math.random() * 19) - 9; while (v === 0); return v; };
+  const x0 = nz(); let a = 1, b = 0, c = 0, d = 0;
+  if (level === 1) { b = Math.floor(Math.random() * 12) + 1; if (Math.random() < .5) b = -b; d = x0 + b; }
+  else if (level === 2) { a = 2 + Math.floor(Math.random() * 4); b = Math.floor(Math.random() * 13) - 6; if (b === 0) b = 3; d = a * x0 + b; }
+  else { a = 3 + Math.floor(Math.random() * 3); c = 1 + Math.floor(Math.random() * 2); b = Math.floor(Math.random() * 13) - 6; if (b === 0) b = -2; d = (a - c) * x0 + b; }
+  const L = {x: new Q(a), c: new Q(b)}, Rr = {x: new Q(c), c: new Q(d)};
+  bal = {level, x0, eq: {L, R: Rr}, hist: [{note: 'Start', eq: {L, R: Rr}}], op: 'add', target: 'num', n: 1, hint: ''};
+}
+const cp = e => ({L: {x: e.L.x, c: e.L.c}, R: {x: e.R.x, c: e.R.c}});
+function termText(xq, cq) {
+  let s = '';
+  if (!xq.is(0)) s = xq.is(1) ? 'x' : xq.is(-1) ? '\u2212x' : xq + 'x';
+  if (!cq.is(0) || s === '') s += s === '' ? String(cq) : (cq.n > 0 ? ' + ' + cq : ' \u2212 ' + new Q(-cq.n, cq.d));
+  return s;
+}
+const eqText = e => `${termText(e.L.x, e.L.c)} = ${termText(e.R.x, e.R.c)}`;
+function tilesFor(xq, cq) {
+  const wrap = h('div', {class: 'tiles'});
+  if (!xq.is(0)) {
+    if (xq.int && Math.abs(xq.n) <= 10) for (let i = 0; i < Math.abs(xq.n); i++) wrap.append(h('div', {class: 'tile-x' + (xq.n < 0 ? ' neg' : '')}, xq.n < 0 ? '\u2212x' : 'x'));
+    else wrap.append(h('span', {class: 'tag'}, termText(xq, new Q(0)).replace(/^$/, '')));
+  }
+  if (!cq.is(0)) {
+    if (cq.int && Math.abs(cq.n) <= 16) for (let i = 0; i < Math.abs(cq.n); i++) wrap.append(h('div', {class: 'tile-1' + (cq.n < 0 ? ' neg' : '')}, cq.n < 0 ? '\u2212' : '1'));
+    else wrap.append(h('span', {class: 'tag'}, String(cq)));
+  }
+  if (xq.is(0) && cq.is(0)) wrap.append(h('span', {class: 'muted small'}, '0'));
+  return wrap;
+}
+const solved = e => (e.L.x.is(1) && e.L.c.is(0) && e.R.x.is(0)) ? e.R.c : (e.R.x.is(1) && e.R.c.is(0) && e.L.x.is(0)) ? e.L.c : null;
+function applyOp() {
+  const b = bal, n = new Q(b.n), e = cp(b.eq); let note;
+  const sgn = b.op === 'add' ? 1 : -1;
+  if (b.op === 'add' || b.op === 'sub') {
+    if (b.target === 'num') { e.L.c = e.L.c.add(n.mul(new Q(sgn))); e.R.c = e.R.c.add(n.mul(new Q(sgn))); note = `${b.op === 'add' ? 'Add' : 'Subtract'} ${b.n} on both sides`; }
+    else { e.L.x = e.L.x.add(n.mul(new Q(sgn))); e.R.x = e.R.x.add(n.mul(new Q(sgn))); note = `${b.op === 'add' ? 'Add' : 'Subtract'} ${b.n}x on both sides`; }
+  } else {
+    const f = b.op === 'mul' ? (a => a.mul(n)) : (a => a.div(n));
+    e.L.x = f(e.L.x); e.L.c = f(e.L.c); e.R.x = f(e.R.x); e.R.c = f(e.R.c);
+    note = `${b.op === 'mul' ? 'Multiply' : 'Divide'} both sides by ${b.n}`;
+  }
+  b.eq = e; b.hist.push({note, eq: cp(e)}); b.hint = ''; render();
+}
+function hintText() {
+  const e = bal.eq;
+  if (!e.R.x.is(0) && !e.L.x.is(0)) return `Move the x terms together: ${e.R.x.n > 0 ? 'subtract' : 'add'} ${new Q(Math.abs(e.R.x.n), e.R.x.d)}x on both sides.`;
+  if (!e.L.c.is(0) && !e.R.c.is(0)) return `Move the numbers away from x: ${e.L.c.n > 0 ? 'subtract' : 'add'} ${new Q(Math.abs(e.L.c.n), e.L.c.d)} on both sides.`;
+  if (!e.L.x.is(1)) return `Divide both sides by ${e.L.x}.`;
+  return 'You are done. Check your answer.';
+}
+function labBal() {
+  if (!bal) newBal(1);
+  const b = bal, e = b.eq, sol = solved(e);
+  const el = h('div', {class: 'stack'}, back(), h('h1', {}, 'Balance and tiles'), h('p', {class: 'muted small'}, 'Get x alone. The app does each move to both sides.'),
+    h('div', {class: 'seg compact'}, [[1, 'x + b = d'], [2, 'ax + b = d'], [3, 'Both sides']].map(([l, t]) => h('button', {'aria-pressed': String(b.level === l), onclick: () => { newBal(l); render(); }}, t))),
+    h('div', {class: 'eqn', id: 'eqn'}, eqText(e)),
+    h('div', {class: 'pans'}, h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Left side'), tilesFor(e.L.x, e.L.c)), h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Right side'), tilesFor(e.R.x, e.R.c))));
+  if (sol) {
+    const chk = b.hist[0].eq; const val = v => chk.L.x.mul(v).add(chk.L.c);
+    const lhs = val(sol), rhs = chk.R.x.mul(sol).add(chk.R.c);
+    S.labs.bal++; save();
+    el.append(h('section', {class: 'card fb good'}, h('b', {}, `Solved: x = ${sol}`), h('p', {}, `You used ${b.hist.length - 1} steps. Check in the starting equation: left side = ${lhs}, right side = ${rhs}.`),
+      h('button', {class: 'btn primary', onclick: () => { newBal(b.level); render(); }}, 'New puzzle')));
+  } else {
+    el.append(h('div', {class: 'seg compact'}, [['add', 'Add'], ['sub', 'Subtract'], ['mul', 'Multiply'], ['div', 'Divide']].map(([k, t]) => h('button', {'aria-pressed': String(b.op === k), onclick: () => { b.op = k; render(); }}, t))));
+    if (b.op === 'add' || b.op === 'sub') el.append(h('div', {class: 'seg compact'}, [['num', 'a number'], ['x', 'some x']].map(([k, t]) => h('button', {'aria-pressed': String(b.target === k), onclick: () => { b.target = k; render(); }}, t))));
+    el.append(h('div', {class: 'applyrow'}, h('button', {class: 'btn', 'aria-label': 'Smaller', onclick: () => { b.n = Math.max(1, b.n - 1); render(); }}, '\u2212'), h('b', {id: 'nval'}, String(b.n)), h('button', {class: 'btn', 'aria-label': 'Bigger', onclick: () => { b.n = Math.min(20, b.n + 1); render(); }}, '+'),
+      h('button', {class: 'btn primary', id: 'apply', onclick: applyOp}, 'Do it to both sides')),
+      h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { if (b.hist.length > 1) { b.hist.pop(); b.eq = cp(b.hist[b.hist.length - 1].eq); b.hint = ''; render(); } }}, 'Undo'),
+        h('button', {class: 'btn', onclick: () => { b.hint = hintText(); render(); }}, 'Hint')),
+      b.hint && h('p', {class: 'right-text'}, b.hint));
+  }
+  if (b.hist.length > 1) el.append(h('div', {class: 'hist'}, b.hist.slice(1).map(s => h('span', {}, `${s.note}: ${eqText(s.eq)}`))));
+  return el;
+}
+
+// ---- Number-line lab
+let nl = null;
+const XL = v => 20 + (v + 10) * 19;
+function newNl() {
+  const pool = ITEMS.filter(x => x.iv && x.iv.every(r => (r.lo == null || Math.abs(+r.lo) <= 10) && (r.hi == null || Math.abs(+r.hi) <= 10)));
+  nl = {x: pool[Math.floor(Math.random() * pool.length)], pts: {}, shade: {}, res: null};
+}
+function regionsOf(pts) { const v = Object.keys(pts).map(Number).sort((a, b) => a - b); return v; }
+function userHas(v) {
+  const p = nl.pts; if (p[v] != null) return p[v] === 'closed';
+  const sorted = regionsOf(p); const idx = sorted.filter(q => q < v).length; return !!nl.shade[idx];
+}
+function truthHas(iv, v) { return iv.some(r => (r.lo == null || v > +r.lo || (r.lc && v === +r.lo)) && (r.hi == null || v < +r.hi || (r.hc && v === +r.hi))); }
+function checkNl() {
+  const iv = nl.x.iv, samples = new Set(); for (let v = -13; v <= 13; v += 0.5) samples.add(v);
+  iv.forEach(r => [r.lo, r.hi].forEach(e => { if (e != null) { samples.add(+e); samples.add(+e + .25); samples.add(+e - .25); } }));
+  regionsOf(nl.pts).forEach(v => { samples.add(v); samples.add(v + .25); samples.add(v - .25); });
+  let ok = true; for (const v of samples) if (truthHas(iv, v) !== userHas(v)) { ok = false; break; }
+  const want = [...new Set(iv.flatMap(r => [r.lo, r.hi]).filter(v => v != null).map(Number))].sort((a, b) => a - b), got = regionsOf(nl.pts);
+  let msg = '';
+  if (!ok) {
+    if (want.join() !== got.join()) msg = 'The boundary points are not where the sign changes. Solve the inequality first, then mark those numbers.';
+    else if (iv.length && want.some(w => { const r = iv.filter(r => +r.lo === w || +r.hi === w); const closed = r.some(r => (+r.lo === w && r.lc) || (+r.hi === w && r.hc)); return (nl.pts[w] === 'closed') !== closed; })) msg = 'Check open and closed dots. Closed (filled) means the endpoint is included.';
+    else msg = 'The dots are right. Check which regions you shaded.';
+  } else { S.labs.nl++; save(); }
+  nl.res = {ok, msg};
+}
+function nudge(d) {
+  const v = nl.last, t = v + d; if (t < -10 || t > 10 || nl.pts[t] != null) return;
+  nl.pts[t] = nl.pts[v]; delete nl.pts[v]; nl.last = t; nl.shade = {}; nl.res = null; render();
+}
+function labNl() {
+  if (!nl) newNl();
+  const x = nl.x, pts = regionsOf(nl.pts);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 420 170'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Number line from minus 10 to 10');
+  const mk = (n, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+  // shading bands (lower half) per region
+  const bounds = [-Infinity, ...pts, Infinity];
+  for (let k = 0; k < bounds.length - 1; k++) {
+    const xa = bounds[k] === -Infinity ? 2 : XL(bounds[k]), xb = bounds[k + 1] === Infinity ? 418 : XL(bounds[k + 1]);
+    const on = !!nl.shade[k];
+    const band = mk('rect', {x: xa, y: 96, width: Math.max(0, xb - xa), height: 66, fill: on ? '#4cc3e6' : 'transparent', 'fill-opacity': on ? .35 : 1, stroke: 'var(--line)', 'stroke-dasharray': '3 3', 'data-region': k, style: 'cursor:pointer'});
+    band.addEventListener('click', () => { nl.shade[k] = !nl.shade[k]; nl.res = null; render(); });
+    svg.append(band);
+    if (on) svg.append(mk('line', {x1: xa, y1: 60, x2: xb, y2: 60, stroke: '#0a6c8f', 'stroke-width': 7, 'stroke-linecap': 'butt', 'pointer-events': 'none'}));
+  }
+  svg.append(mk('line', {x1: 2, y1: 60, x2: 418, y2: 60, stroke: 'var(--muted)', 'stroke-width': 2, 'pointer-events': 'none'}));
+  for (let v = -10; v <= 10; v++) {
+    svg.append(mk('line', {x1: XL(v), y1: 52, x2: XL(v), y2: 68, stroke: 'var(--muted)', 'stroke-width': v % 5 === 0 ? 2 : 1, 'pointer-events': 'none'}));
+    if (v % 2 === 0) { const t = mk('text', {x: XL(v), y: 86, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)', 'pointer-events': 'none'}); t.textContent = String(v).replace('-', '\u2212'); svg.append(t); }
+  }
+  for (let v = -10; v <= 10; v++) {
+    const hit = mk('rect', {x: XL(v) - 9.5, y: 0, width: 19, height: 92, fill: 'transparent', 'data-tick': v, style: 'cursor:pointer'});
+    hit.addEventListener('click', () => { const s = nl.pts[v]; if (!s) nl.pts[v] = 'open'; else if (s === 'open') nl.pts[v] = 'closed'; else delete nl.pts[v]; nl.last = nl.pts[v] ? v : null; nl.shade = {}; nl.res = null; render(); });
+    svg.append(hit);
+  }
+  pts.forEach(v => svg.append(mk('circle', {cx: XL(v), cy: 60, r: 7, fill: nl.pts[v] === 'closed' ? '#0a6c8f' : 'var(--surface)', stroke: '#0a6c8f', 'stroke-width': 3, 'pointer-events': 'none'})));
+  const hint = mk('text', {x: 210, y: 132, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)', 'pointer-events': 'none'}); hint.textContent = 'tap below to shade a region';
+  svg.append(hint);
+  const el = h('div', {class: 'stack'}, back(), h('h1', {}, 'Number-line builder'),
+    h('p', {class: 'muted'}, 'Solve it on paper, then graph the answer. Tap a number to place a dot: once for open, twice for closed, three times to remove. If it lands on the wrong number, nudge it with the arrows. Tap the lower area to shade a region.'),
+    h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Graph the solution of'), h('p', {class: 'qtext'}, x.q)),
+    h('div', {class: 'nlwrap'}, svg),
+    nl.last != null && nl.pts[nl.last] && h('div', {class: 'row gap', id: 'nudge'}, h('button', {class: 'btn', 'aria-label': 'Move dot left', onclick: () => nudge(-1)}, '\u25c0'),
+      h('span', {class: 'center small'}, `Dot at ${String(nl.last).replace('-', '\u2212')} (${nl.pts[nl.last]})`), h('button', {class: 'btn', 'aria-label': 'Move dot right', onclick: () => nudge(1)}, '\u25b6')),
+    h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { nl.pts = {}; nl.shade = {}; nl.res = null; render(); }}, 'Clear'), h('button', {class: 'btn primary', id: 'nlcheck', onclick: () => { checkNl(); render(); }}, 'Check')));
+  if (nl.res) {
+    el.append(h('section', {class: 'card fb ' + (nl.res.ok ? 'good' : 'bad')}, h('b', {}, nl.res.ok ? 'Correct' : 'Not yet'), nl.res.msg && h('p', {}, nl.res.msg),
+      nl.res.ok && h('p', {}, 'Answer: ' + x.a), nl.res.ok && h('ol', {class: 'steps'}, x.steps.map(s => h('li', {}, s))),
+      h('button', {class: 'btn primary', onclick: () => { newNl(); render(); }}, nl.res.ok ? 'Next problem' : 'Skip this one')));
+  }
+  return el;
+}
+
+// ---------- CONCEPTS ----------
+let csess = null;
+function vCards() {
+  if (!csess) { const t = today(); csess = {queue: shuffle(D.concepts.filter(c => !S.cards[c.id] || S.cards[c.id].due <= t)).slice(0, 15), flipped: false, done: 0}; csess.total = csess.queue.length; }
+  const s = csess;
+  if (!s.queue.length) return h('div', {class: 'stack'}, h('h1', {}, 'Concepts'), h('section', {class: 'card center'}, h('h3', {}, s.total ? 'Session done' : 'Nothing due'),
+    h('p', {class: 'muted'}, 'Your instructor suggests keeping all the concepts together to review before each test. Missed cards come back sooner.'), h('button', {class: 'btn primary', onclick: () => { csess = null; render(); }}, 'Check again')));
+  const c = s.queue[0];
+  const card = h('button', {class: 'flash', onclick: () => { s.flipped = !s.flipped; render(); }, 'aria-label': 'Flip card'},
+    h('span', {class: 'tag'}, c.sec), s.flipped ? h('span', {class: 'stack'}, h('span', {}, c.b), h('span', {class: 'muted'}, 'Example: ' + c.ex)) : h('span', {class: 'flash-text'}, c.t), h('span', {class: 'muted small'}, s.flipped ? 'Tap to see the title' : 'Tap to flip'));
+  const out = h('div', {class: 'stack'}, h('h1', {}, 'Concepts'), h('p', {class: 'muted small'}, `${s.done} of ${s.total} done`), card);
+  if (s.flipped) {
+    out.append(c.pg ? h('p', {class: 'source'}, h('span', {class: 'tag'}, 'Book p. ' + c.pg), ' ' + D.book[c.sec].name.split(' (')[0]) : h('p', {class: 'source'}, h('span', {class: 'tag'}, c.sec)),
+      h('p', {class: 'small muted'}, 'The example was checked by a computer algebra system.'),
+      h('div', {class: 'row gap'}, h('button', {class: 'btn bad', onclick: () => gradeC(c, false)}, 'Missed it'), h('button', {class: 'btn good', onclick: () => gradeC(c, true)}, 'Got it')));
+  }
+  return out;
+}
+function gradeC(c, ok) {
+  const st = S.cards[c.id] || {box: 0, due: today()}, days = [0, 0, 1, 3, 7, 14];
+  st.box = ok ? Math.min(5, st.box + 1) : 1; const d = new Date(); d.setDate(d.getDate() + days[st.box]); st.due = d.toISOString().slice(0, 10); S.cards[c.id] = st; save();
+  csess.queue.shift(); if (ok) csess.done++; else csess.queue.push(c); csess.flipped = false; render();
+}
+
+// ---------- TEACH ----------
+let teach = {id: null, text: '', res: null, busy: false};
+let samp = null; (async () => { try { samp = await window.claude?.use('sample'); } catch (e) { samp = null; } })();
+function vTeach() {
+  if (!teach.id) return h('div', {class: 'stack'}, h('h1', {}, 'Teach it'),
+    h('p', {class: 'muted'}, 'Your syllabus says to explain a topic and try to teach a friend. Pick one and write what you would say.'),
+    ...D.teach.map(t => h('button', {class: 'tile wide', onclick: () => { teach = {id: t.id, text: '', res: null, busy: false}; render(); }}, h('b', {}, t.topic), h('span', {}, S.teach[t.id] ? `best ${S.teach[t.id]}%` : 'not tried yet'))));
+  const t = D.teach.find(x => x.id === teach.id);
+  const ta = h('textarea', {id: 'explain', rows: 6, placeholder: 'Explain it like you are talking to a friend\u2026', oninput: e => { teach.text = e.target.value; }}, teach.text);
+  const out = h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => { teach.id = null; render(); }}, '\u2190 All topics'), h('h1', {}, t.topic), h('section', {class: 'card'}, h('p', {}, t.friend)), ta,
+    h('button', {class: 'btn primary', disabled: teach.busy ? '' : null, onclick: () => checkTeach(t)}, teach.busy ? 'Checking\u2026' : 'Check my explanation'));
+  if (teach.res) {
+    const r = teach.res;
+    out.append(h('section', {class: 'card'}, h('b', {}, `You covered ${r.cov.filter(Boolean).length} of ${t.points.length} key points`), r.tip && h('p', {}, r.tip),
+      ...t.points.map((p, k) => h('div', {class: 'kp ' + (r.cov[k] ? 'yes' : 'no')}, h('b', {}, (r.cov[k] ? '\u2713 ' : '\u2717 ') + p.t)))),
+      h('p', {class: 'muted small'}, 'The key points are the standard procedure for this class, not quotes from the book. ' + (r.how === 'claude' ? 'Claude checked your answer against only these points.' : 'Keyword match only, so a good answer worded differently can be missed.')));
+  }
+  return out;
+}
+async function checkTeach(t) {
+  const text = teach.text.trim();
+  if (text.length < 20) { teach.res = {cov: t.points.map(() => false), tip: 'Write at least a couple of sentences first.', how: 'kw'}; render(); return; }
+  teach.busy = true; render(); let res = null;
+  if (samp) {
+    try {
+      const list = t.points.map((p, k) => `${k}: ${p.t}`).join('\n');
+      const r = await samp.json(`You are grading a student's explanation of an algebra idea. Judge ONLY whether the explanation covers each key point below, in the student's own words. Do not add or correct any math beyond these points. Be generous with wording but strict about meaning.\n\nKey points:\n${list}\n\nStudent explanation:\n"""${text}"""\n\nReturn JSON only: {"covered":[true or false for each key point in order],"tip":"one short encouraging sentence naming what to add next, based only on the key points"}`, {modelTier: 'default'});
+      if (Array.isArray(r.covered) && r.covered.length === t.points.length) res = {cov: r.covered.map(Boolean), tip: String(r.tip || ''), how: 'claude'};
+    } catch (e) { res = null; }
+  }
+  if (!res) { const low = text.toLowerCase(); res = {cov: t.points.map(p => p.kw.some(k => low.includes(k.toLowerCase()))), tip: '', how: 'kw'}; }
+  const pct = Math.round(100 * res.cov.filter(Boolean).length / t.points.length); S.teach[t.id] = Math.max(S.teach[t.id] || 0, pct); save();
+  teach.res = res; teach.busy = false; render();
+}
+
+// ---------- PLAN ----------
+function vPlan() {
+  const nt = nextTest(), toStart = dayDiff(dateOf('Jan. 12'));
+  const dates = D.plan.map(p => dateOf(p.d)), off = dates.filter(d => d.getDay() !== 1 && d.getDay() !== 3).length;
+  const out = h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => go('home')}, '\u2190 Home'), h('h1', {}, 'Course plan'),
+    h('section', {class: 'card warn'}, h('b', {}, 'Check these dates in Canvas'),
+      h('p', {}, `The syllabus lists dates without a year. In 2027, ${off} of the ${dates.length} dates fall on a day other than Monday or Wednesday, when your class meets. They match the 2026 calendar, so the handout may be last year\u2019s. Dates below are shown as written, with the 2027 weekday.`),
+      h('p', {}, 'Test 4 is listed as Mar. 20, but it comes before the Mar. 23 and Mar. 25 sessions that lead up to it, so that is probably a typo.')),
+    nt && h('section', {class: 'card'}, h('span', {class: 'tag'}, `${nt.name} \u00b7 ${nt.label} (unconfirmed)`), h('h3', {}, `About ${dayDiff(nt.d)} days to go`), h('p', {class: 'muted'}, nt.t.replace(/^TEST \d: |^FINAL EXAM /, ''))),
+    h('section', {class: 'card'}, h('b', {}, 'How you are graded'),
+      h('p', {}, 'Tests 35% \u00b7 Final exam 35% \u00b7 Homework objectives 15% \u00b7 Pie progress 10% \u00b7 Quizzes 10%'), h('p', {class: 'small'}, 'Those weights add up to 105%, exactly as the syllabus lists them. Confirm the real split in Canvas.'),
+      h('p', {class: 'muted small'}, 'A = 90 to 100. The final is cumulative and on campus (Brooksville). Its grade can replace your lowest test or a missed test. There are no make-up tests. Quizzes before each test allow handwritten notes. Tests allow only a TI-30XIIS calculator and scrap paper. No notes, except the approved formula sheets printed from the Canvas modules. ALEKS homework is due before each class.')),
+    h('h2', {}, 'Class by class'));
+  D.plan.forEach(p => {
+    const d = dateOf(p.d), isT = /^(TEST|FINAL)/.test(p.t), left = dayDiff(d);
+    out.append(h('section', {class: 'card' + (isT ? '' : '')},
+      h('div', {class: 'row'}, h('span', {class: 'tag'}, `${p.d} ${WD[d.getDay()]}`), h('span', {class: 'small muted'}, left >= 0 ? left + ' days' : 'past')),
+      h('b', {}, p.t), p.s.length ? h('button', {class: 'btn', onclick: () => go('quiz', {run: {sec: p.s[0]}})}, 'Practice ' + p.s.join(', ')) : h('span', {class: 'small muted'}, D.plan.indexOf(p) < 11 ? '' : 'coming soon')));
+  });
+  out.append(h('p', {class: 'muted small'}, 'Source: the course schedule in your syllabus. It says the schedule is subject to change.'));
+  return out;
+}
+
+// ---------- boot ----------
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => { lab = null; run = null; csess = null; go(b.dataset.v); }));
+function start(d) { if (d && d.view) ui.view = d.view; render(); }
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start({});
+
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('../../sw.js').catch(function(){});}</script>
+</body>
+</html>

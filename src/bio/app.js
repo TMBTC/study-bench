@@ -1,0 +1,548 @@
+// Biology 1005 study app. Phone first. All content comes from verified.json (inlined by build.py).
+'use strict';
+const D = window.DATA;
+const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function'};
+const KEY = 'bio1005.v1';
+
+// ---------- small helpers ----------
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const $ = (s, r = document) => r.querySelector(s);
+const today = () => new Date().toISOString().slice(0, 10);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const hash = s => { let x = 5381; for (const c of s) x = ((x << 5) + x + c.charCodeAt(0)) | 0; return (x >>> 0).toString(36); };
+const cite = o => `Ch ${o.ch || ''}${o.ch ? ', ' : ''}p. ${o.pg}`.replace(/^Ch , /, '');
+function source(o, ch) {
+  return h('p', {class: 'source'}, h('span', {class: 'tag'}, `Ch ${ch || o.ch}, p. ${o.pg}`), o.ex ? ' \u201c' + o.ex + '\u2026\u201d' : '');
+}
+
+// ---------- persistence ----------
+let S = {cards: {}, q: {}, days: [], osm: [], trans: {}, sort: {}, order: {}, teach: {}, tot: {a: 0, r: 0}};
+let storageOK = true;
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) { storageOK = false; }
+function save() {
+  const t = today(); if (!S.days.includes(t)) S.days.push(t);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storageOK = false; }
+}
+D.Q.forEach(x => x.id = 'q' + hash(x.ch + x.q));
+D.F.forEach(x => x.id = 'f' + hash(x.ch + x.t));
+function streak() {
+  let n = 0; const d = new Date();
+  const has = x => S.days.includes(x.toISOString().slice(0, 10));
+  if (!has(d)) d.setDate(d.getDate() - 1);
+  while (has(d)) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+// ---------- view state ----------
+let ui = {view: 'home', sub: null};
+const root = $('#app');
+function go(view, sub) { ui = {view, sub: sub || null}; window.scrollTo(0, 0); render(); }
+function render() {
+  root.replaceChildren();
+  const v = {home: vHome, cards: vCards, quiz: vQuiz, labs: vLabs, teach: vTeach, plan: vPlan}[ui.view];
+  root.append(v());
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === ui.view ? 'page' : 'false'));
+  try { window.claude?.hot?.snapshot(() => ({view: ui.view})); } catch (e) {}
+}
+
+// ---------- progress maths ----------
+function chStats(ch) {
+  const qs = D.Q.filter(x => x.ch === ch), fs = D.F.filter(x => x.ch === ch);
+  const qDone = qs.filter(x => S.q[x.id] && S.q[x.id].last).length;
+  const fDone = fs.filter(x => S.cards[x.id] && S.cards[x.id].box >= 3).length;
+  const total = qs.length + fs.length;
+  return {qs: qs.length, fs: fs.length, qDone, fDone, pct: total ? Math.round(100 * (qDone + fDone) / total) : 0};
+}
+function dueCards(ch) {
+  const t = today();
+  return D.F.filter(x => (!ch || x.ch === ch) && (!S.cards[x.id] || S.cards[x.id].due <= t));
+}
+
+
+// ---------- COURSE SCHEDULE (from the class schedule handout, Spring 2027) ----------
+const CLASS_START = '2027-01-11';
+const SCHEDULE = [
+  {ch: [1], topic: 'Process of Science', due: '2027-01-17'},
+  {ch: [2], topic: 'Chemistry of Life', due: '2027-01-24'},
+  {ch: [3], topic: 'Cell Structure and Function', due: '2027-01-30', exam: 1},
+  {ch: [4], topic: 'Nutrition, Enzymes, and Metabolism', due: '2027-01-31'},
+  {ch: [5], topic: 'Energy and Photosynthesis', due: '2027-02-07'},
+  {ch: [6], topic: 'Dietary Energy and Cellular Respiration', due: '2027-02-14', exam: 2},
+  {ch: [7], topic: 'DNA Structure and Replication', due: '2027-02-21'},
+  {ch: [8], topic: 'Genes to Proteins', due: '2027-02-28'},
+  {ch: [10], topic: 'Cell Division and Cancer', due: '2027-03-07', exam: 3},
+  {ch: [11], topic: 'Simple Inheritance and Meiosis', due: '2027-03-14'},
+  {ch: [12], topic: 'Complex Inheritance', due: '2027-03-28', exam: 4},
+  {ch: [13], topic: 'Natural Selection and Adaptation', due: '2027-04-03'},
+  {ch: [14], topic: 'Nonadaptive Evolution and Speciation', due: '2027-04-03'},
+  {ch: [15], topic: 'Evidence for Evolution', due: '2027-04-04', exam: 5},
+  {ch: [16, 17], topic: 'Life on Earth and Prokaryotic Diversity', due: '2027-04-11'},
+  {ch: [17, 18], topic: 'Prokaryotic and Eukaryotic Diversity', due: '2027-04-18', exam: 6},
+];
+// Exam coverage: Exams 5 and 6 are stated on the handout. Exams 1-4 are placed on the schedule row where they appear (inferred).
+const EXAMS = {
+  1: {ch: [1, 2, 3], date: '2027-01-30'}, 2: {ch: [4, 5, 6], date: '2027-02-14'}, 3: {ch: [7, 8, 10], date: '2027-03-07'},
+  4: {ch: [11, 12], date: '2027-03-28'}, 5: {ch: [13, 14, 15], date: '2027-04-04'}, 6: {ch: [16, 17, 18], date: '2027-04-28'},
+};
+const dayDiff = iso => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - t) / 864e5); };
+const fmtDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}); };
+const ready = ch => !!CHAPTERS[ch];
+function nextExam() { for (const [n, e] of Object.entries(EXAMS)) if (dayDiff(e.date) >= 0) return {n: +n, ...e}; return null; }
+function examMastery(e) {
+  const r = e.ch.filter(ready); if (!r.length) return null;
+  return Math.round(r.reduce((a, c) => a + chStats(c).pct, 0) / r.length);
+}
+function vPlan() {
+  const ne = nextExam(), toStart = dayDiff(CLASS_START);
+  const out = h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => go('home')}, '\u2190 Home'), h('h1', {}, 'Course plan'),
+    h('p', {class: 'muted'}, toStart > 0 ? `Class starts ${fmtDate(CLASS_START)}, in ${toStart} days. Time to get ahead.` : 'Class is underway.'));
+  if (ne) {
+    const left = dayDiff(ne.date), rd = ne.ch.filter(ready), m = examMastery(ne);
+    out.append(h('section', {class: 'card'}, h('span', {class: 'tag'}, `Exam ${ne.n} \u00b7 due ${fmtDate(ne.date)}`),
+      h('h3', {}, `${left} days to go`), h('p', {class: 'muted'}, `Chapters ${ne.ch.join(', ')}`),
+      m != null && h('div', {class: 'bar'}, h('i', {style: `width:${m}%`})),
+      h('p', {class: 'small muted'}, rd.length === ne.ch.length ? `${m}% mastered across the exam chapters. Aim for 90% or more.` : `Chapters ${ne.ch.filter(c => !ready(c)).join(', ')} are not in the app yet.`)));
+    if (rd.length) {
+      const todo = rd.reduce((a, c) => a + (chStats(c).qs + chStats(c).fs) - (chStats(c).qDone + chStats(c).fDone), 0);
+      const perDay = Math.max(1, Math.ceil(todo / Math.max(1, Math.min(left, 14))));
+      out.append(h('section', {class: 'card'}, h('b', {}, 'Suggested pace'), h('p', {}, todo ? `About ${perDay} new questions or cards a day finishes the loaded chapters within ${Math.min(left, 14)} days.` : 'You have been through every loaded item. Keep reviewing misses and retake the practice test.')));
+    }
+  }
+  out.append(h('h2', {}, 'Weekly schedule'));
+  SCHEDULE.forEach(w => {
+    const left = dayDiff(w.due), rd = w.ch.every(ready);
+    out.append(h('section', {class: 'card'},
+      h('div', {class: 'row'}, h('span', {class: 'tag'}, 'Ch ' + w.ch.join(' & ')), h('span', {class: 'small ' + (left < 0 ? 'muted' : left <= 3 ? 'right-text' : 'muted')}, `due ${fmtDate(w.due)}` + (left >= 0 ? ` \u00b7 ${left}d` : ''))),
+      h('b', {}, w.topic),
+      h('div', {class: 'row'}, h('span', {class: 'small muted'}, 'Quiz, adaptive quiz, homework'),
+        rd ? h('button', {class: 'btn', onclick: () => go('quiz', {ch: w.ch[0], auto: true})}, 'Study') : h('span', {class: 'tag'}, 'coming soon')),
+      w.exam && h('p', {class: 'small'}, `Exam ${w.exam}: chapters ${EXAMS[w.exam].ch.join(', ')}, ${fmtDate(EXAMS[w.exam].date)}`)));
+  });
+  out.append(h('p', {class: 'muted small'}, 'Chapter 9 is not on your schedule. Exam chapters for Exams 1 to 4 are inferred from where each exam sits on the handout. Check your syllabus for the final word. Due dates are at 11:59 PM.'));
+  return out;
+}
+
+// ---------- HOME ----------
+function vHome() {
+  const acc = S.tot.a ? Math.round(100 * S.tot.r / S.tot.a) : null;
+  const missed = D.Q.filter(x => S.q[x.id] && S.q[x.id].last === 0).length;
+  const el = h('div', {class: 'stack'},
+    h('header', {class: 'hero'},
+      h('p', {class: 'eyebrow'}, 'BSC 1005 \u00b7 Introduction to Biology'),
+      h('h1', {}, 'Study bench'),
+      h('p', {class: 'muted'}, 'Every question and card cites the page it came from. Chapters 1\u20133 are loaded.')),
+    nextExamCard(),
+    h('div', {class: 'stats'},
+      stat(streak(), 'day streak'), stat(acc == null ? '\u2014' : acc + '%', 'answered right'), stat(dueCards().length, 'cards due')),
+    h('h2', {}, 'Chapters'),
+    ...[1, 2, 3].map(ch => {
+      const s = chStats(ch);
+      return h('section', {class: 'card'},
+        h('div', {class: 'row'}, h('span', {class: 'tag'}, 'Chapter ' + ch), h('span', {class: 'muted small'}, s.pct + '% mastered')),
+        h('h3', {}, CHAPTERS[ch]),
+        h('div', {class: 'bar', role: 'img', 'aria-label': s.pct + ' percent mastered'}, h('i', {style: `width:${s.pct}%`})),
+        h('p', {class: 'muted small'}, `${s.qs} questions \u00b7 ${s.fs} flashcards \u00b7 ${s.qDone} questions answered \u00b7 ${s.fDone} cards learned`),
+        h('div', {class: 'row gap'},
+          h('button', {class: 'btn', onclick: () => go('cards', {ch})}, 'Cards'),
+          h('button', {class: 'btn primary', onclick: () => go('quiz', {ch, auto: true})}, 'Quiz')));
+    }),
+    h('h2', {}, 'Jump in'),
+    h('div', {class: 'grid2'},
+      h('button', {class: 'tile', onclick: () => go('quiz', {mode: 'test'})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed questions, graded at the end')),
+      h('button', {class: 'tile', onclick: () => go('quiz', {mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, missed + ' to fix')),
+      h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Drag, sort, and try things')),
+      h('button', {class: 'tile', onclick: () => go('teach')}, h('b', {}, 'Teach it'), h('span', {}, 'Explain it to a friend'))),
+    h('p', {class: 'muted small'}, storageOK ? 'Progress saves on this device in this browser.' : 'This browser blocked saving, so progress will reset when you close the page.'));
+  return el;
+}
+function nextExamCard() {
+  const ne = nextExam(); if (!ne) return null;
+  const left = dayDiff(ne.date), m = examMastery(ne), toStart = dayDiff(CLASS_START);
+  return h('button', {class: 'tile wide examcard', onclick: () => go('plan')},
+    h('span', {class: 'eyebrow'}, toStart > 0 ? `Class starts in ${toStart} days` : 'Next exam'),
+    h('b', {}, `Exam ${ne.n}: ${left} days away`),
+    h('span', {}, `Chapters ${ne.ch.join(', ')} \u00b7 ${m == null ? 'not loaded yet' : m + '% mastered'} \u00b7 tap for the full plan`));
+}
+function stat(n, label) { return h('div', {class: 'stat'}, h('b', {}, String(n)), h('span', {}, label)); }
+
+// ---------- CARDS ----------
+let cardSess = null;
+function vCards() {
+  const sub = ui.sub || {};
+  if (!cardSess || sub.ch !== cardSess.ch || sub.fresh) {
+    const ch = sub.ch || 0;
+    let q = dueCards(ch);
+    q = shuffle(q).sort((a, b) => ((S.cards[a.id] || {}).box || 0) - ((S.cards[b.id] || {}).box || 0)).slice(0, 15);
+    cardSess = {ch, queue: q, flipped: false, done: 0, total: q.length};
+    ui.sub = {ch};
+  }
+  const s = cardSess;
+  const picker = h('div', {class: 'seg'}, [0, 1, 2, 3].map(c => h('button', {
+    'aria-pressed': String(c === s.ch), onclick: () => { cardSess = null; ui.sub = {ch: c}; render(); }
+  }, c ? 'Ch ' + c : 'All')));
+  if (!s.queue.length) {
+    return h('div', {class: 'stack'}, h('h1', {}, 'Flashcards'), picker,
+      h('section', {class: 'card center'}, h('h3', {}, s.total ? 'Session done' : 'Nothing due'),
+        h('p', {class: 'muted'}, s.total ? `You went through ${s.total} cards. Missed cards come back sooner.` : 'Every card here is scheduled for later. Try a quiz or a lab.'),
+        h('button', {class: 'btn primary', onclick: () => { cardSess = null; ui.sub = {ch: s.ch, fresh: true}; render(); }}, 'Check again')));
+  }
+  const c = s.queue[0];
+  const front = h('button', {class: 'flash', onclick: () => { s.flipped = !s.flipped; render(); }, 'aria-label': 'Flip card'},
+    h('span', {class: 'tag'}, `Ch ${c.ch}, p. ${c.pg}`),
+    h('span', {class: 'flash-text'}, s.flipped ? c.d : c.t),
+    h('span', {class: 'muted small'}, s.flipped ? 'Tap to see the term' : 'Tap to flip'));
+  const out = h('div', {class: 'stack'}, h('h1', {}, 'Flashcards'), picker,
+    h('p', {class: 'muted small'}, `${s.done} of ${s.total} done`), front);
+  if (s.flipped) {
+    out.append(source(c), h('div', {class: 'row gap'},
+      h('button', {class: 'btn bad', onclick: () => grade(c, false)}, 'Missed it'),
+      h('button', {class: 'btn good', onclick: () => grade(c, true)}, 'Got it')));
+  }
+  return out;
+}
+function grade(c, ok) {
+  const st = S.cards[c.id] || {box: 0, due: today()};
+  const days = [0, 0, 1, 3, 7, 14];
+  st.box = ok ? Math.min(5, st.box + 1) : 1;
+  const d = new Date(); d.setDate(d.getDate() + days[st.box]); st.due = d.toISOString().slice(0, 10);
+  S.cards[c.id] = st; save();
+  const s = cardSess; s.queue.shift();
+  if (ok) s.done++; else s.queue.push(c);
+  s.flipped = false; render();
+}
+
+// ---------- QUIZ ----------
+let run = null;
+function vQuiz() {
+  if (ui.sub && (ui.sub.auto || ui.sub.mode) && !run) startQuiz(ui.sub);
+  if (!run) return quizMenu();
+  return run.finished ? quizResults() : quizQuestion();
+}
+function quizMenu() {
+  const note = toast; toast = '';
+  return h('div', {class: 'stack'}, h('h1', {}, 'Quizzes'), note && h('section', {class: 'card fb good'}, note),
+    h('p', {class: 'muted'}, 'Chapter quizzes show the answer and the book page right after each question. The practice test waits until the end, like a real exam.'),
+    ...[1, 2, 3].map(ch => h('button', {class: 'tile wide', onclick: () => startQuiz({ch})}, h('b', {}, `Chapter ${ch} quiz`), h('span', {}, CHAPTERS[ch] + ' \u00b7 10 questions'))),
+    h('button', {class: 'tile wide', onclick: () => startQuiz({mode: 'test'})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed questions \u00b7 graded at the end')),
+    h('button', {class: 'tile wide', onclick: () => startQuiz({mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, 'Questions you got wrong last time')));
+}
+function startQuiz(o) {
+  let pool, n = 10, test = false, title;
+  if (o.mode === 'test') { pool = D.Q; n = 20; test = true; title = 'Practice test'; }
+  else if (o.mode === 'misses') { pool = D.Q.filter(x => S.q[x.id] && S.q[x.id].last === 0); n = 10; title = 'Review misses'; }
+  else { pool = D.Q.filter(x => x.ch === o.ch); title = `Chapter ${o.ch} quiz`; }
+  pool = shuffle(pool).slice(0, n);
+  run = {title, test, items: pool.map(x => ({x, opts: shuffle([x.a, ...x.d]), pick: null})), i: 0, finished: false};
+  ui.sub = null;
+  if (!pool.length) { run = null; alert_('Nothing to review yet. Take a quiz first.'); }
+  render();
+}
+let toast = '';
+function alert_(m) { toast = m; }
+function quizQuestion() {
+  const it = run.items[run.i], x = it.x, answered = it.pick != null;
+  const el = h('div', {class: 'stack'},
+    h('div', {class: 'row'}, h('span', {class: 'tag'}, run.title), h('span', {class: 'muted small'}, `${run.i + 1} / ${run.items.length}`)),
+    h('div', {class: 'bar'}, h('i', {style: `width:${100 * run.i / run.items.length}%`})),
+    h('h2', {class: 'q'}, x.q),
+    h('div', {class: 'opts'}, it.opts.map((o, k) => {
+      let cls = 'opt';
+      if (answered && !run.test) { if (o === x.a) cls += ' right'; else if (k === it.pick) cls += ' wrong'; }
+      else if (answered && k === it.pick) cls += ' picked';
+      return h('button', {class: cls, disabled: answered && !run.test ? '' : null, onclick: () => pickAns(k)}, o);
+    })));
+  if (answered && !run.test) {
+    const ok = it.opts[it.pick] === x.a;
+    el.append(h('section', {class: 'card fb ' + (ok ? 'good' : 'bad')}, h('b', {}, ok ? 'Correct' : 'Not quite'), h('p', {}, ok ? x.why : `The answer is: ${x.a}. ${x.why}`), source(x)));
+  }
+  if (answered) el.append(h('button', {class: 'btn primary', onclick: nextQ}, run.i + 1 === run.items.length ? 'See results' : 'Next'));
+  return el;
+}
+function pickAns(k) {
+  const it = run.items[run.i];
+  if (run.test) { it.pick = k; render(); return; }
+  if (it.pick != null) return;
+  it.pick = k; record(it); render();
+}
+function record(it) {
+  const ok = it.opts[it.pick] === it.x.a;
+  const s = S.q[it.x.id] || {seen: 0, right: 0, last: null};
+  s.seen++; if (ok) s.right++; s.last = ok ? 1 : 0; S.q[it.x.id] = s;
+  S.tot.a++; if (ok) S.tot.r++; save();
+}
+function nextQ() {
+  if (run.test) record(run.items[run.i]);
+  if (run.i + 1 >= run.items.length) run.finished = true; else run.i++;
+  render();
+}
+function quizResults() {
+  const right = run.items.filter(it => it.opts[it.pick] === it.x.a).length, n = run.items.length;
+  const wrong = run.items.filter(it => it.opts[it.pick] !== it.x.a);
+  const pct = Math.round(100 * right / n);
+  return h('div', {class: 'stack'}, h('h1', {}, run.title), h('section', {class: 'card center'},
+    h('p', {class: 'big'}, `${right} / ${n}`), h('p', {class: 'muted'}, `${pct}%` + (pct === 100 ? ' \u2014 clean sweep' : pct >= 90 ? ' \u2014 A range' : ' \u2014 keep going'))),
+    wrong.length ? h('h2', {}, 'Review what you missed') : h('p', {}, 'No misses.'),
+    ...wrong.map(it => h('section', {class: 'card'}, h('b', {}, it.x.q), h('p', {class: 'right-text'}, 'Answer: ' + it.x.a), h('p', {class: 'muted'}, it.x.why), source(it.x))),
+    h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { run = null; render(); }}, 'Menu'),
+      h('button', {class: 'btn primary', onclick: () => { const t = run.title; run = null; startQuiz(t.startsWith('Chapter') ? {ch: +t.split(' ')[1]} : t === 'Practice test' ? {mode: 'test'} : {mode: 'misses'}); }}, 'Go again')));
+}
+
+// ---------- LABS ----------
+let lab = null;
+function vLabs() {
+  if (lab === 'order') return labOrder();
+  if (lab === 'sort') return labSort();
+  if (lab === 'trans') return labTrans();
+  if (lab === 'osm') return labOsm();
+  if (lab === 'ph') return labPh();
+  const back = null;
+  const tile = (id, t, d) => h('button', {class: 'tile wide', onclick: () => { lab = id; render(); }}, h('b', {}, t), h('span', {}, d));
+  return h('div', {class: 'stack'}, h('h1', {}, 'Labs'), h('p', {class: 'muted'}, 'Try things, get it wrong, see why. Each result shows the book page behind it.'),
+    tile('osm', 'Osmosis bench', 'Put a cell in a solution and see what happens'),
+    tile('sort', 'Sort the cell parts', 'Drag each part to prokaryotic, both, or eukaryotic'),
+    tile('trans', 'Cross the membrane', 'Pick the route each molecule takes'),
+    tile('order', 'Put it in order', 'Scientific process, penicillin, protein shipping'),
+    tile('ph', 'pH dial', 'Move the dial and watch the acid and base side'));
+}
+function labHead(t, sub) {
+  return h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => { lab = null; render(); }}, '\u2190 All labs'), h('h1', {}, t), sub && h('p', {class: 'muted'}, sub));
+}
+
+// generic pointer drag: calls onDrop(el, targetEl) when released over a [data-drop]; tap calls onTap(el)
+function dragify(el, onDrop, onTap, hoverCls) {
+  el.style.touchAction = 'none';
+  el.addEventListener('pointerdown', ev => {
+    if (ev.button > 0) return;
+    const sx = ev.clientX, sy = ev.clientY; let ghost = null, last = null, moved = false;
+    el.setPointerCapture(ev.pointerId);
+    const move = e => {
+      if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 8) return;
+      if (!moved) {
+        moved = true; ghost = el.cloneNode(true); ghost.classList.add('ghost');
+        ghost.style.width = el.offsetWidth + 'px'; document.body.append(ghost); el.classList.add('lifted');
+      }
+      ghost.style.left = (e.clientX - el.offsetWidth / 2) + 'px'; ghost.style.top = (e.clientY - 24) + 'px';
+      if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 120) window.scrollBy(0, 14);
+      const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
+      if (t !== last) { last?.classList.remove(hoverCls); t?.classList.add(hoverCls); last = t; }
+    };
+    const up = e => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+      ghost?.remove(); el.classList.remove('lifted'); last?.classList.remove(hoverCls);
+      if (moved) { const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]'); if (t && e.type === 'pointerup') onDrop(el, t); }
+      else onTap(el);
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+
+// ---- Sort lab
+let sortS = null;
+function labSort() {
+  const B = D.SORT_CELLS;
+  if (!sortS) sortS = {pool: shuffle(B.items.map((_, i) => i)), placed: {}, sel: null, tries: 0, msg: null};
+  const s = sortS;
+  const out = labHead('Sort the cell parts', 'Drag a part onto a bin, or tap a part and then tap a bin. Wrong drops bounce back.');
+  const chips = h('div', {class: 'pool'}, s.pool.map(i => {
+    const c = h('div', {class: 'chip' + (s.sel === i ? ' sel' : ''), 'data-i': i}, B.items[i].t);
+    dragify(c, (el, t) => place(i, +t.dataset.drop), () => { s.sel = s.sel === i ? null : i; render(); }, 'over');
+    return c;
+  }));
+  out.append(chips);
+  const bins = h('div', {class: 'bins'});
+  B.bins.forEach((name, b) => {
+    bins.append(h('div', {class: 'bin', 'data-drop': b, onclick: () => { if (s.sel != null) place(s.sel, b); }},
+      h('b', {}, name), h('div', {class: 'placed'}, Object.entries(s.placed).filter(([, v]) => v === b).map(([i]) => h('span', {class: 'chip done'}, B.items[i].t)))));
+  });
+  out.append(bins);
+  if (s.msg) out.append(h('section', {class: 'card fb ' + s.msg.k}, h('b', {}, s.msg.title), h('p', {}, s.msg.text), s.msg.src && source(s.msg.src, 3)));
+  if (!s.pool.length) {
+    out.append(h('section', {class: 'card center'}, h('b', {}, 'All sorted'), h('p', {class: 'muted'}, `${s.tries} wrong drop${s.tries === 1 ? '' : 's'}.`),
+      h('button', {class: 'btn primary', onclick: () => { sortS = null; render(); }}, 'Shuffle and redo')));
+  }
+  return out;
+}
+function place(i, b) {
+  const s = sortS, it = D.SORT_CELLS.items[i];
+  if (it.b === b) {
+    s.placed[i] = b; s.pool = s.pool.filter(x => x !== i); s.sel = null;
+    s.msg = {k: 'good', title: it.t + ' \u2014 correct', text: it.why, src: it};
+  } else {
+    s.tries++; s.sel = null;
+    s.msg = {k: 'bad', title: 'Not that bin', text: 'Think about which cell types have this. Try another bin.'};
+  }
+  render();
+}
+
+// ---- Transport lab
+let trS = null;
+function labTrans() {
+  const T = D.TRANSPORT;
+  if (!trS) trS = {order: shuffle(T.items.map((_, i) => i)), i: 0, msg: null, wrong: 0};
+  const s = trS, out = labHead('Cross the membrane', 'Choose the route each molecule takes across the cell membrane.');
+  if (s.i >= s.order.length) {
+    return h('div', {class: 'stack'}, out, h('section', {class: 'card center'}, h('b', {}, 'All routes found'), h('p', {class: 'muted'}, `${s.wrong} wrong guess${s.wrong === 1 ? '' : 'es'}.`),
+      h('button', {class: 'btn primary', onclick: () => { trS = null; render(); }}, 'Go again')));
+  }
+  const it = T.items[s.order[s.i]];
+  out.append(h('section', {class: 'card center'}, h('p', {class: 'muted small'}, `${s.i + 1} of ${s.order.length}`), h('h2', {}, it.t)),
+    h('div', {class: 'opts'}, T.routes.map((r, k) => h('button', {class: 'opt', onclick: () => {
+      if (k === it.r) { s.msg = {k: 'good', title: 'Right route', text: it.why, src: it, done: true}; }
+      else { s.wrong++; s.msg = {k: 'bad', title: 'Not that route', text: 'Think about size, charge, and whether the substance moves down or up its gradient. Try again.'}; }
+      render();
+    }}, r))));
+  if (s.msg) {
+    out.append(h('section', {class: 'card fb ' + s.msg.k}, h('b', {}, s.msg.title), h('p', {}, s.msg.text), s.msg.done && source(s.msg.src, 3)));
+    if (s.msg.done) out.append(h('button', {class: 'btn primary', onclick: () => { s.i++; s.msg = null; render(); }}, 'Next molecule'));
+  }
+  return out;
+}
+
+// ---- Osmosis lab
+let osm = {cell: 'human', sol: null};
+function labOsm() {
+  const O = D.OSMOSIS, out = labHead('Osmosis bench', 'Pick a cell, then a solution. Try all nine combinations.');
+  const seen = new Set(S.osm);
+  const shortC = {human: 'Human cell', bact: 'Bacterium', bactpen: 'Bacterium + penicillin'};
+  const shortS = {hypo: 'Hypotonic', iso: 'Isotonic', hyper: 'Hypertonic'};
+  out.append(h('div', {class: 'seg'}, O.cells.map(c => h('button', {'aria-pressed': String(osm.cell === c.id), onclick: () => { osm.cell = c.id; osm.sol = null; render(); }}, shortC[c.id]))));
+  out.append(h('div', {class: 'seg'}, O.sols.map(sl => h('button', {'aria-pressed': String(osm.sol === sl.id), onclick: () => {
+    osm.sol = sl.id; const k = osm.cell + '|' + sl.id; if (!seen.has(k)) { S.osm.push(k); save(); } render(); }}, shortS[sl.id]))));
+  const res = osm.sol ? O.out[osm.cell + '|' + osm.sol] : null;
+  const size = {same: 1, swell: 1.5, shrink: 0.6, burst: 1.7}[res ? res.res : 'same'];
+  const bact = osm.cell !== 'human';
+  out.append(h('div', {class: 'stage ' + (osm.sol || 'none')},
+    h('div', {class: 'cellbody' + (bact ? ' walled' : '') + (res && res.res === 'burst' ? ' burst' : ''), style: `--s:${size}`}, res && res.res === 'burst' ? 'POP' : bact ? 'bacterium' : 'human cell')));
+  if (res) out.append(h('section', {class: 'card fb ' + (res.res === 'burst' ? 'bad' : 'good')}, h('b', {}, {same: 'Stays the same', swell: 'Swells', shrink: 'Shrivels', burst: 'Bursts'}[res.res]), h('p', {}, res.txt), source(res, 3)));
+  else out.append(h('p', {class: 'muted'}, 'Choose a solution to drop the cell in.'));
+  out.append(h('p', {class: 'muted small'}, 'Hypotonic: less solute outside than inside. Isotonic: the same. Hypertonic: more solute outside.'),
+    h('p', {class: 'muted small'}, `Combinations tried: ${S.osm.length} of 9`));
+  return out;
+}
+
+// ---- pH lab
+let ph = 7;
+function labPh() {
+  const out = labHead('pH dial', 'More hydrogen ions means a lower pH. Move the dial and watch which side you are on.');
+  const side = ph < 7 ? 'Acidic: more H+ ions than pure water' : ph > 7 ? 'Basic: fewer H+ ions than pure water' : 'Neutral: H+ and OH\u2212 are equal, like pure water';
+  const slider = h('input', {type: 'range', min: 0, max: 14, step: 0.1, value: ph, id: 'phdial', 'aria-label': 'pH', oninput: e => { ph = +e.target.value; $('#phv').textContent = ph.toFixed(1); $('#phs').textContent = sideText(ph); $('#phok').textContent = blood(ph); }});
+  out.append(h('section', {class: 'card center'}, h('p', {class: 'big'}, h('span', {id: 'phv'}, ph.toFixed(1))), h('p', {id: 'phs', class: 'muted'}, side),
+    h('div', {class: 'phbar'}, h('i', {}), h('em', {style: 'left:' + (7.4 / 14 * 100) + '%'}, 'blood')), slider,
+    h('div', {class: 'row small muted'}, h('span', {}, '0 acid'), h('span', {}, '7 neutral'), h('span', {}, '14 base'))),
+    h('section', {class: 'card'}, h('b', {}, 'Challenge: set the dial to where human blood should sit.'), h('p', {id: 'phok'}, blood(ph))),
+    ...D.PH_FACTS.map(f => h('div', {}, h('p', {}, f.t), source(f, 2))));
+  return out;
+}
+const sideText = p => p < 7 ? 'Acidic: more H+ ions than pure water' : p > 7 ? 'Basic: fewer H+ ions than pure water' : 'Neutral: H+ and OH\u2212 are equal, like pure water';
+const blood = p => Math.abs(p - 7.4) <= 0.15 ? 'On target. Blood is about 7.4, and small drops cause trouble.' : p < 7.4 ? 'Too acidic for blood. Raise the pH.' : 'Too basic for blood. Lower the pH.';
+
+// ---- Order lab
+let ordS = null;
+function labOrder() {
+  const out = labHead('Put it in order', 'Drag by the handle, or use the arrows.');
+  if (!ordS) {
+    ordS = {i: 0, lists: {}, res: null};
+  }
+  const O = D.ORDERS, o = O[ordS.i];
+  const label = {sci: 'Ch 1 \u00b7 The scientific process', pen: 'Ch 3 \u00b7 How penicillin bursts a bacterium', golgi: 'Ch 3 \u00b7 Making and shipping a protein'};
+  out.append(h('div', {class: 'seg col'}, O.map((x, k) => h('button', {'aria-pressed': String(k === ordS.i), onclick: () => { ordS.i = k; ordS.res = null; render(); }}, label[x.id] || x.title))));
+  out.append(h('p', {class: 'muted'}, o.intro));
+  if (!ordS.lists[o.id]) {
+    let idx = o.steps.map((_, i) => i), tries = 0;
+    do { idx = shuffle(idx); tries++; } while (idx.every((v, i) => v === i) && tries < 20);
+    ordS.lists[o.id] = idx;
+  }
+  const idx = ordS.lists[o.id];
+  const list = h('div', {class: 'olist'});
+  idx.forEach((si, pos) => {
+    const state = ordS.res ? (si === pos ? ' right' : ' wrong') : '';
+    const handle = h('span', {class: 'handle', 'aria-hidden': 'true'}, '\u2807');
+    const row = h('div', {class: 'orow' + state, 'data-si': si}, handle, h('span', {class: 'otxt'}, o.steps[si].t),
+      h('span', {class: 'arrows'}, h('button', {'aria-label': 'Move up', onclick: () => mv(o, pos, -1)}, '\u25b2'), h('button', {'aria-label': 'Move down', onclick: () => mv(o, pos, 1)}, '\u25bc')));
+    handle.style.touchAction = 'none';
+    handle.addEventListener('pointerdown', ev => {
+      list.setPointerCapture(ev.pointerId); row.classList.add('lifted');
+      // Reorder the DOM live so one drag can move a step any distance; commit on release.
+      const move = e => {
+        if (e.clientY < 90) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 120) window.scrollBy(0, 12);
+        const rows = [...list.children];
+        const target = rows.find(r => r !== row && e.clientY > r.getBoundingClientRect().top && e.clientY < r.getBoundingClientRect().bottom);
+        if (!target) return;
+        const at = rows.indexOf(row), to = rows.indexOf(target);
+        list.insertBefore(row, to > at ? target.nextSibling : target);
+      };
+      const up = () => {
+        list.removeEventListener('pointermove', move); list.removeEventListener('pointerup', up); list.removeEventListener('pointercancel', up);
+        ordS.lists[o.id] = [...list.children].map(r => +r.dataset.si); ordS.res = null; render();
+      };
+      list.addEventListener('pointermove', move); list.addEventListener('pointerup', up); list.addEventListener('pointercancel', up);
+    });
+    list.append(row);
+  });
+  out.append(list, h('button', {class: 'btn primary', onclick: () => { ordS.res = idx.every((v, i) => v === i) ? 'ok' : 'no'; render(); }}, 'Check order'));
+  if (ordS.res === 'ok') out.append(h('section', {class: 'card fb good'}, h('b', {}, 'Correct order'), ...o.steps.map(st => h('div', {}, source(st, o.ch)))));
+  if (ordS.res === 'no') out.append(h('section', {class: 'card fb bad'}, h('b', {}, 'Not yet'), h('p', {}, 'Green rows are in the right place. Move the red ones and check again.')));
+  return out;
+}
+function mv(o, pos, d) {
+  const L = ordS.lists[o.id], t = pos + d; if (t < 0 || t >= L.length) return;
+  [L[pos], L[t]] = [L[t], L[pos]]; ordS.res = null; render();
+}
+
+// ---------- TEACH ----------
+let teach = {id: null, text: '', res: null, busy: false};
+let samp = null; (async () => { try { samp = await window.claude?.use('sample'); } catch (e) { samp = null; } })();
+function vTeach() {
+  if (!teach.id) {
+    return h('div', {class: 'stack'}, h('h1', {}, 'Teach it'),
+      h('p', {class: 'muted'}, 'Explaining something in your own words shows what you actually know. Pick a topic, then write what you would say to a friend.'),
+      ...D.TEACH.map(t => h('button', {class: 'tile wide', onclick: () => { teach = {id: t.id, text: '', res: null, busy: false}; render(); }},
+        h('b', {}, t.topic), h('span', {}, `Chapter ${t.ch}` + (S.teach[t.id] ? ` \u00b7 best ${S.teach[t.id]}%` : '')))));
+  }
+  const t = D.TEACH.find(x => x.id === teach.id);
+  const ta = h('textarea', {id: 'explain', rows: 6, placeholder: 'Explain it like you are talking to a friend\u2026', oninput: e => { teach.text = e.target.value; }}, teach.text);
+  const out = h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => { teach.id = null; render(); }}, '\u2190 All topics'),
+    h('h1', {}, t.topic), h('section', {class: 'card'}, h('p', {}, t.friend)), ta,
+    h('button', {class: 'btn primary', disabled: teach.busy ? '' : null, onclick: () => checkTeach(t)}, teach.busy ? 'Checking\u2026' : 'Check my explanation'));
+  if (teach.res) {
+    const r = teach.res;
+    out.append(h('section', {class: 'card'}, h('b', {}, `You covered ${r.cov.filter(Boolean).length} of ${t.points.length} key points`),
+      r.tip && h('p', {}, r.tip), ...t.points.map((p, k) => h('div', {class: 'kp ' + (r.cov[k] ? 'yes' : 'no')}, h('b', {}, (r.cov[k] ? '\u2713 ' : '\u2717 ') + p.t), source(p)))),
+      h('p', {class: 'muted small'}, r.how === 'claude' ? 'Checked by Claude against the sourced key points only.' : 'Checked by keyword match against the sourced key points. Keywords can miss a good answer worded differently, so compare yourself too.'));
+  }
+  return out;
+}
+async function checkTeach(t) {
+  const text = teach.text.trim();
+  if (text.length < 20) { teach.res = {cov: t.points.map(() => false), tip: 'Write at least a couple of sentences first.', how: 'kw'}; render(); return; }
+  teach.busy = true; render();
+  let res = null;
+  if (samp) {
+    try {
+      const list = t.points.map((p, k) => `${k}: ${p.t}`).join('\n');
+      const r = await samp.json(`You are grading a biology student's explanation. Judge ONLY whether the explanation covers each key point below, in the student's own words. Do not add or correct any biology beyond these points. Be generous with wording but strict about meaning.\n\nKey points:\n${list}\n\nStudent explanation:\n"""${text}"""\n\nReturn JSON only: {"covered":[true or false for each key point in order],"tip":"one short encouraging sentence naming what to add next, based only on the key points"}`, {modelTier: 'default'});
+      if (Array.isArray(r.covered) && r.covered.length === t.points.length) res = {cov: r.covered.map(Boolean), tip: String(r.tip || ''), how: 'claude'};
+    } catch (e) { res = null; }
+  }
+  if (!res) {
+    const low = text.toLowerCase();
+    res = {cov: t.points.map(p => p.kw.some(k => low.includes(k))), tip: '', how: 'kw'};
+  }
+  const pct = Math.round(100 * res.cov.filter(Boolean).length / t.points.length);
+  S.teach[t.id] = Math.max(S.teach[t.id] || 0, pct); save();
+  teach.res = res; teach.busy = false; render();
+}
+
+// ---------- boot ----------
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => { lab = null; run = null; cardSess = null; go(b.dataset.v); }));
+function start(d) { if (d && d.view) ui.view = d.view; render(); }
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start({});
