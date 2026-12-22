@@ -62,8 +62,9 @@ const root = $('#app');
 function go(view, sub) { ui = {view, sub: sub || null}; window.scrollTo(0, 0); render(); }
 function render() {
   root.replaceChildren();
-  root.append(({home: vHome, quiz: vQuiz, labs: vLabs, cards: vCards, teach: vTeach, plan: vPlan})[ui.view]());
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === ui.view ? 'page' : 'false'));
+  root.append(({home: vHome, learn: vLearn, gate: vGate, quiz: vQuiz, labs: vLabs, cards: vCards, teach: vTeach, plan: vPlan})[ui.view]());
+  const cur = ({cards: 'learn', gate: 'quiz'})[ui.view] || ui.view;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.v === cur ? 'page' : 'false'));
   try { window.claude?.hot?.snapshot(() => ({view: ui.view})); } catch (e) {}
 }
 const secStats = sec => {
@@ -86,16 +87,17 @@ function vHome() {
   const nt = nextTest(), acc = S.tot.a ? Math.round(100 * S.tot.r / S.tot.a) : null;
   const missed = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 0).length;
   return h('div', {class: 'stack'},
-    h('header', {class: 'hero'}, h('p', {class: 'eyebrow'}, 'MAT 1033 \u00b7 Intermediate Algebra'), h('h1', {}, 'Algebra bench'),
+    h('header', {class: 'hero'}, h('p', {class: 'eyebrow'}, 'MAT 1033 \u00b7 Intermediate Algebra'), h('h1', {}, 'Algebra'),
       h('p', {class: 'muted'}, 'Test 1 material is loaded: Chapter 10 and sections 17.1 and 17.3. Every answer was checked by a computer algebra system.')),
     nt && h('button', {class: 'tile wide examcard', onclick: () => go('plan')}, h('span', {class: 'eyebrow'}, `${nt.name} \u00b7 ${nt.label} (date not confirmed)`), h('b', {}, `About ${dayDiff(nt.d)} days away`), h('span', {}, 'The syllabus dates look like last year\u2019s calendar. Tap to see why, and how you are graded.')),
+    nextLessonCard(),
     h('div', {class: 'stats'}, stat(streak(), 'day streak'), stat(acc == null ? '\u2014' : acc + '%', 'answered right'), stat(overall() + '%', 'items mastered')),
     h('h2', {}, 'Sections'),
     ...D.bank.map(s => { const st = secStats(s.sec), bk = D.book[s.sec];
       return h('section', {class: 'card'}, h('div', {class: 'row'}, h('span', {class: 'tag'}, s.sec), h('span', {class: 'muted small'}, `${st.pct}% mastered`)),
         h('h3', {}, s.title), h('div', {class: 'bar'}, h('i', {style: `width:${st.pct}%`})),
         h('p', {class: 'muted small'}, `${st.n} problems \u00b7 book: ${bk.name}, p. ${bk.pg}`),
-        h('button', {class: 'btn primary', onclick: () => go('quiz', {run: {sec: s.sec}})}, 'Practice'));
+        secButtons(s.sec));
     }),
     h('h2', {}, 'Jump in'),
     h('div', {class: 'grid2'},
@@ -104,6 +106,15 @@ function vHome() {
       h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Balance tiles, number line')),
       h('button', {class: 'tile', onclick: () => go('teach')}, h('b', {}, 'Teach it'), h('span', {}, 'Explain it to a friend'))),
     h('p', {class: 'muted small'}, storageOK ? 'Progress saves on this device in this browser.' : 'This browser blocked saving, so progress resets when you close the page.'));
+}
+function nextLessonCard() {
+  const nx = nextLesson(); if (!nx) return null;
+  return h('button', {class: 'tile wide examcard', onclick: () => openLesson(nx.id)}, h('span', {class: 'eyebrow'}, lessonStarted(nx.id) ? 'Continue learning' : 'Start here'), h('b', {}, nx.title), h('span', {}, nx.goal));
+}
+function secButtons(sec) {
+  const les0 = LES().find(l => l.sec === sec), ld = les0 && lessonDone(les0.id);
+  return h('div', {class: 'row gap'}, les0 && h('button', {class: 'btn' + (ld ? '' : ' primary'), onclick: () => openLesson(les0.id)}, ld ? 'Review lesson' : 'Learn it'),
+    h('button', {class: 'btn' + (ld || !les0 ? ' primary' : ''), onclick: () => lessonGate(sec, () => go('quiz', {run: {sec}}))}, 'Practice'));
 }
 const stat = (n, l) => h('div', {class: 'stat'}, h('b', {}, String(n)), h('span', {}, l));
 
@@ -123,7 +134,7 @@ function menu() {
     h('p', {class: 'muted small'}, S.mode === 'choices' ? 'Pick from four answers. Wrong choices name the mistake that leads to them.' : S.mode === 'type' ? 'Type the number. Fractions like 3/2 and decimals both work. Items whose answer is not a single number still use choices.' : 'Work it out on paper, then reveal the answer and steps and mark yourself.'),
     h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'test'})}, h('b', {}, 'Test 1 practice test'), h('span', {}, '20 mixed problems \u00b7 choices \u00b7 graded at the end')),
     h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, 'Problems you got wrong last time')),
-    ...D.bank.map(s => h('button', {class: 'tile wide', onclick: () => startRunGo({sec: s.sec})}, h('b', {}, `${s.sec} ${s.title}`), h('span', {}, `${secStats(s.sec).done} of ${s.items.length} mastered \u00b7 book p. ${D.book[s.sec].pg}`))));
+    ...D.bank.map(s => h('button', {class: 'tile wide', onclick: () => lessonGate(s.sec, () => go('quiz', {run: {sec: s.sec}}))}, h('b', {}, `${s.sec} ${s.title}`), h('span', {}, `${secStats(s.sec).done} of ${s.items.length} mastered \u00b7 ` + ((LES().find(l => l.sec === s.sec) && !lessonDone(LES().find(l => l.sec === s.sec).id)) ? 'lesson not taken yet' : 'lesson done')))));
 }
 function startRunGo(o) { startRun(o); render(); }
 function startRun(o) {
@@ -166,7 +177,7 @@ function question() {
   if (done || (run.test && it.pick != null)) el.append(h('button', {class: 'btn primary', onclick: next}, run.i + 1 === run.items.length ? 'See results' : 'Next'));
   return el;
 }
-const reveal = x => [h('section', {class: 'card'}, h('b', {}, 'Answer: ' + x.a), h('ol', {class: 'steps'}, x.steps.map(s => h('li', {}, s))), checked(x))];
+const reveal = x => [h('section', {class: 'card'}, h('b', {}, 'Answer: ' + x.a), stepList(x.steps), checked(x))];
 const checked = x => h('p', {class: 'small muted'}, h('span', {class: 'tag'}, 'checked'), ' This question and answer were re-solved by a computer algebra system.');
 function feedback(it) {
   const x = it.x, good = it.ok;
@@ -174,7 +185,7 @@ function feedback(it) {
   return h('section', {class: 'card fb ' + (good ? 'good' : 'bad')}, h('b', {}, good ? 'Correct' : 'Not quite'),
     !good && chosen && chosen.why && h('p', {}, `That choice comes from this mistake: ${chosen.why}.`),
     !good && h('p', {class: 'right-text'}, 'Answer: ' + x.a),
-    h('p', {class: 'muted small'}, 'Steps'), h('ol', {class: 'steps'}, x.steps.map(s => h('li', {}, s))), checked(x));
+    h('p', {class: 'muted small'}, 'Steps'), stepList(x.steps), checked(x));
 }
 function choose(k) {
   const it = run.items[run.i]; if (it.ok != null && !run.test) return;
@@ -207,7 +218,7 @@ function results() {
     wrong.length ? h('h2', {}, 'Review what you missed') : h('p', {}, 'No misses.'),
     ...wrong.map(it => h('section', {class: 'card'}, h('b', {}, (promptOf(it.x) ? promptOf(it.x) + ' ' : '') + it.x.q), h('p', {class: 'right-text'}, 'Answer: ' + it.x.a),
       it.pick != null && it.opts[it.pick] && it.opts[it.pick].why && h('p', {class: 'muted small'}, 'Your choice: ' + it.opts[it.pick].t + ' \u2014 ' + it.opts[it.pick].why),
-      h('ol', {class: 'steps'}, it.x.steps.map(s => h('li', {}, s))))),
+      stepList(it.x.steps))),
     h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { run = null; render(); }}, 'Menu'),
       h('button', {class: 'btn primary', onclick: () => { const o = run.o; run = null; startRun(o); render(); }}, 'Go again')));
 }
@@ -371,7 +382,7 @@ function labNl() {
     h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { nl.pts = {}; nl.shade = {}; nl.res = null; render(); }}, 'Clear'), h('button', {class: 'btn primary', id: 'nlcheck', onclick: () => { checkNl(); render(); }}, 'Check')));
   if (nl.res) {
     el.append(h('section', {class: 'card fb ' + (nl.res.ok ? 'good' : 'bad')}, h('b', {}, nl.res.ok ? 'Correct' : 'Not yet'), nl.res.msg && h('p', {}, nl.res.msg),
-      nl.res.ok && h('p', {}, 'Answer: ' + x.a), nl.res.ok && h('ol', {class: 'steps'}, x.steps.map(s => h('li', {}, s))),
+      nl.res.ok && h('p', {}, 'Answer: ' + x.a), nl.res.ok && stepList(x.steps),
       h('button', {class: 'btn primary', onclick: () => { newNl(); render(); }}, nl.res.ok ? 'Next problem' : 'Skip this one')));
   }
   return el;
@@ -382,12 +393,12 @@ let csess = null;
 function vCards() {
   if (!csess) { const t = today(); csess = {queue: shuffle(D.concepts.filter(c => !S.cards[c.id] || S.cards[c.id].due <= t)).slice(0, 15), flipped: false, done: 0}; csess.total = csess.queue.length; }
   const s = csess;
-  if (!s.queue.length) return h('div', {class: 'stack'}, h('h1', {}, 'Concepts'), h('section', {class: 'card center'}, h('h3', {}, s.total ? 'Session done' : 'Nothing due'),
+  if (!s.queue.length) return h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => go('learn')}, '\u2190 Learn'), h('h1', {}, 'Concepts'), h('section', {class: 'card center'}, h('h3', {}, s.total ? 'Session done' : 'Nothing due'),
     h('p', {class: 'muted'}, 'Your instructor suggests keeping all the concepts together to review before each test. Missed cards come back sooner.'), h('button', {class: 'btn primary', onclick: () => { csess = null; render(); }}, 'Check again')));
   const c = s.queue[0];
   const card = h('button', {class: 'flash', onclick: () => { s.flipped = !s.flipped; render(); }, 'aria-label': 'Flip card'},
     h('span', {class: 'tag'}, c.sec), s.flipped ? h('span', {class: 'stack'}, h('span', {}, c.b), h('span', {class: 'muted'}, 'Example: ' + c.ex)) : h('span', {class: 'flash-text'}, c.t), h('span', {class: 'muted small'}, s.flipped ? 'Tap to see the title' : 'Tap to flip'));
-  const out = h('div', {class: 'stack'}, h('h1', {}, 'Concepts'), h('p', {class: 'muted small'}, `${s.done} of ${s.total} done`), card);
+  const out = h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => go('learn')}, '\u2190 Learn'), h('h1', {}, 'Concepts'), h('p', {class: 'muted small'}, `${s.done} of ${s.total} done`), card);
   if (s.flipped) {
     out.append(c.pg ? h('p', {class: 'source'}, h('span', {class: 'tag'}, 'Book p. ' + c.pg), ' ' + D.book[c.sec].name.split(' (')[0]) : h('p', {class: 'source'}, h('span', {class: 'tag'}, c.sec)),
       h('p', {class: 'small muted'}, 'The example was checked by a computer algebra system.'),
@@ -453,13 +464,82 @@ function vPlan() {
     const d = dateOf(p.d), isT = /^(TEST|FINAL)/.test(p.t), left = dayDiff(d);
     out.append(h('section', {class: 'card' + (isT ? '' : '')},
       h('div', {class: 'row'}, h('span', {class: 'tag'}, `${p.d} ${WD[d.getDay()]}`), h('span', {class: 'small muted'}, left >= 0 ? left + ' days' : 'past')),
-      h('b', {}, p.t), p.s.length ? h('button', {class: 'btn', onclick: () => go('quiz', {run: {sec: p.s[0]}})}, 'Practice ' + p.s.join(', ')) : h('span', {class: 'small muted'}, D.plan.indexOf(p) < 11 ? '' : 'coming soon')));
+      h('b', {}, p.t), p.s.length ? h('button', {class: 'btn', onclick: () => lessonGate(p.s[0], () => go('quiz', {run: {sec: p.s[0]}}))}, 'Practice ' + p.s.join(', ')) : h('span', {class: 'small muted'}, D.plan.indexOf(p) < 11 ? '' : 'coming soon')));
   });
   out.append(h('p', {class: 'muted small'}, 'Source: the course schedule in your syllabus. It says the schedule is subject to change.'));
   return out;
 }
 
+// ---------- LESSON PICTURES ----------
+const SVGNS = 'http://www.w3.org/2000/svg';
+const sv = (n, a = {}, ...k) => { const e = document.createElementNS(SVGNS, n); for (const [x, v] of Object.entries(a)) e.setAttribute(x, v); k.forEach(c => e.append(c)); return e; };
+const svt = (x, y, s, a = {}) => { const t = sv('text', Object.assign({x, y, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)'}, a)); t.textContent = s; return t; };
+function lineSvg(ivs, o = {}) {
+  const lo = o.lo == null ? -10 : o.lo, hi = o.hi == null ? 10 : o.hi, y0 = o.y || 60, X = v => 20 + (v - lo) * (380 / (hi - lo));
+  const svg = sv('svg', {viewBox: '0 0 420 ' + (o.h || 110), role: 'img', 'aria-label': o.label || 'Number line'});
+  svg.append(sv('line', {x1: 4, y1: y0, x2: 416, y2: y0, stroke: 'var(--muted)', 'stroke-width': 1.5}));
+  for (let v = lo; v <= hi; v++) { svg.append(sv('line', {x1: X(v), y1: y0 - 6, x2: X(v), y2: y0 + 6, stroke: 'var(--muted)'})); if (v % 2 === 0) svg.append(svt(X(v), y0 + 24, String(v).replace('-', '\u2212'))); }
+  ivs.forEach(r => {
+    const a = r.lo == null ? 4 : X(+r.lo), b = r.hi == null ? 416 : X(+r.hi);
+    svg.append(sv('line', {x1: a, y1: y0, x2: b, y2: y0, stroke: '#0a6c8f', 'stroke-width': 8}));
+    if (r.lo == null) svg.append(sv('path', {d: `M8 ${y0} l12 -9 v18 z`, fill: '#0a6c8f'}));
+    if (r.hi == null) svg.append(sv('path', {d: `M412 ${y0} l-12 -9 v18 z`, fill: '#0a6c8f'}));
+    if (r.lo != null) svg.append(sv('circle', {cx: a, cy: y0, r: 7, fill: r.lc ? '#0a6c8f' : 'var(--surface)', stroke: '#0a6c8f', 'stroke-width': 3}));
+    if (r.hi != null) svg.append(sv('circle', {cx: b, cy: y0, r: 7, fill: r.hc ? '#0a6c8f' : 'var(--surface)', stroke: '#0a6c8f', 'stroke-width': 3}));
+  });
+  if (o.extra) o.extra(svg, X, y0);
+  return h('div', {class: 'diagram'}, svg);
+}
+const ivRange = ivs => { const m = Math.max(6, ...ivs.flatMap(r => [r.lo, r.hi]).filter(v => v != null).map(v => Math.abs(+v) + 2)); const e = Math.min(10, Math.ceil(m / 2) * 2); return {lo: -e, hi: e}; };
+function balDemo(b) {
+  const box = h('div', {class: 'stack'});
+  const e0 = {L: {x: new Q(b.eq.a), c: new Q(b.eq.b)}, R: {x: new Q(b.eq.c), c: new Q(b.eq.d)}};
+  const states = [e0], notes = ['Start']; let cur = e0;
+  b.ops.forEach(([op, tg, n]) => {
+    const e = cp(cur), N = new Q(n), sg = new Q(op === 'add' ? 1 : -1); let note;
+    if (op === 'add' || op === 'sub') { const key = tg === 'num' ? 'c' : 'x'; e.L[key] = e.L[key].add(N.mul(sg)); e.R[key] = e.R[key].add(N.mul(sg)); note = `${op === 'add' ? 'Add' : 'Subtract'} ${n}${tg === 'num' ? '' : 'x'} on both sides`; }
+    else { const f = op === 'mul' ? (a => a.mul(N)) : (a => a.div(N)); e.L.x = f(e.L.x); e.L.c = f(e.L.c); e.R.x = f(e.R.x); e.R.c = f(e.R.c); note = `${op === 'mul' ? 'Multiply' : 'Divide'} both sides by ${n}`; }
+    states.push(e); notes.push(note); cur = e;
+  });
+  let k = 0;
+  function draw() {
+    const e = states[k];
+    box.replaceChildren(h('div', {class: 'eqn'}, eqText(e)), h('div', {class: 'pans'}, h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Left side'), tilesFor(e.L.x, e.L.c)), h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Right side'), tilesFor(e.R.x, e.R.c))));
+    if (k > 0) box.append(h('p', {class: 'muted'}, 'You just did: ' + notes[k] + '.'));
+    if (k < b.ops.length) box.append(h('button', {class: 'btn primary', id: 'bdemo', onclick: () => { k++; draw(); }}, 'Next move: ' + notes[k + 1]));
+    else box.append(h('section', {class: 'card fb good'}, h('b', {}, 'x = ' + solved(e))));
+  }
+  draw(); return box;
+}
+window.DIAGRAMS = {
+  balance: balDemo,
+  numberline: b => lineSvg(b.iv, Object.assign(ivRange(b.iv), {label: b.cap || 'Number line'})),
+  abs: b => {
+    const a = b.a, iv = b.kind2 === 'lt' ? [{lo: String(-a), hi: String(a), lc: false, hc: false}] : [{lo: null, hi: String(-a), lc: false, hc: false}, {lo: String(a), hi: null, lc: false, hc: false}];
+    return lineSvg(iv, {lo: -8, hi: 8, h: 120, label: b.cap, extra: (svg, X, y0) => {
+      [-a, a].forEach(v => { svg.append(sv('line', {x1: X(0), y1: y0 - 28, x2: X(v), y2: y0 - 28, stroke: '#b3362d', 'stroke-width': 2})); svg.append(sv('line', {x1: X(v), y1: y0 - 34, x2: X(v), y2: y0 - 22, stroke: '#b3362d', 'stroke-width': 2})); svg.append(svt((X(0) + X(v)) / 2, y0 - 36, a + ' units', {fill: '#b3362d'})); });
+      svg.append(sv('circle', {cx: X(0), cy: y0, r: 4, fill: 'var(--ink)'})); svg.append(svt(X(0), y0 + 40, '0', {fill: 'var(--ink)', 'font-weight': 600}));
+    }});
+  },
+  flip: () => {
+    const svg = sv('svg', {viewBox: '0 0 420 190', role: 'img', 'aria-label': 'Multiplying by negative one flips the number line'}), X = v => 210 + v * 30;
+    [[40, 'top'], [140, 'bottom']].forEach(([y]) => { svg.append(sv('line', {x1: 20, y1: y, x2: 400, y2: y, stroke: 'var(--muted)', 'stroke-width': 1.5})); for (let v = -6; v <= 6; v++) svg.append(sv('line', {x1: X(v), y1: y - 5, x2: X(v), y2: y + 5, stroke: 'var(--muted)'})); });
+    const pts = [[2, '#0a6c8f', 40], [5, '#b3362d', 40], [-2, '#0a6c8f', 140], [-5, '#b3362d', 140]];
+    svg.append(sv('line', {x1: X(2), y1: 48, x2: X(-2), y2: 132, stroke: '#0a6c8f', 'stroke-dasharray': '4 4'})); svg.append(sv('line', {x1: X(5), y1: 48, x2: X(-5), y2: 132, stroke: '#b3362d', 'stroke-dasharray': '4 4'}));
+    pts.forEach(([v, c, y]) => { svg.append(sv('circle', {cx: X(v), cy: y, r: 8, fill: c})); svg.append(svt(X(v), y - 14, String(v).replace('-', '\u2212'), {fill: 'var(--ink)', 'font-weight': 600, 'font-size': 14})); });
+    svg.append(svt(210, 12, '2 is left of 5, so 2 < 5', {fill: 'var(--ink)'})); svg.append(svt(210, 92, 'multiply both by \u22121', {fill: 'var(--muted)'}));
+    svg.append(svt(210, 178, '\u22122 is RIGHT of \u22125, so \u22122 > \u22125 (the sign flips)', {fill: 'var(--ink)'}));
+    return h('div', {class: 'diagram'}, svg);
+  },
+};
+window.practiceFor = l => go('quiz', {run: {sec: l.sec}});
+window.learnExtras = () => [h('h2', {}, 'Quick review'), h('button', {class: 'tile wide', onclick: () => go('cards')}, h('b', {}, 'Concept cards'), h('span', {}, `${D.concepts.length} flip cards with a worked example on each`)), h('button', {class: 'tile wide', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Balance tiles and the number-line builder'))];
+
 // ---------- boot ----------
-document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => { lab = null; run = null; csess = null; go(b.dataset.v); }));
-function start(d) { if (d && d.view) ui.view = d.view; render(); }
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => { lab = null; run = null; csess = null; les = null; go(b.dataset.v); }));
+function start(d) {
+  if (d && d.view) ui.view = d.view;
+  const hv = location.hash.slice(1); if (['plan', 'learn', 'quiz', 'labs', 'teach', 'home'].includes(hv)) ui.view = hv;
+  render();
+}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start({});

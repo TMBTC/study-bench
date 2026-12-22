@@ -1,7 +1,7 @@
 {
-  "name": "Study Bench",
-  "short_name": "Study Bench",
-  "description": "Verified practice, labs and plans for each of my classes.",
+  "name": "Syllabook",
+  "short_name": "Syllabook",
+  "description": "Lessons, verified practice, labs and a plan for each of my classes.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

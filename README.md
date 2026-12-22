@@ -1,6 +1,6 @@
-# Study Bench
+# Syllabook
 
-A personal study app for college classes. One app on the phone, one card per class. Each class has verified practice problems, hands-on labs, concept or flashcard review, a teach-it mode and a course plan built from the syllabus.
+Syllabus + textbook: a personal study app for college classes. One app on the phone, one card per class. Each class has lessons (learn first), verified practice, hands-on labs, review cards, a teach-it mode and a plan built from its syllabus.
 
 It is a static website (no server, no accounts). It works offline and keeps progress on the phone only.
 
@@ -18,6 +18,10 @@ It is a static website (no server, no accounts). It works offline and keeps prog
 | BSC 1005 Introduction to Biology | `courses/bio1005/` |
 | MAT 1033 Intermediate Algebra | `courses/mat1033/` |
 
+## Learn, then practice
+
+Every class opens with **Learn**: short lessons with a picture, worked examples (each step says what to do and why, with a final check using real numbers) and quick check-yourself questions. Practice asks a gentle “learn it first?” before a topic whose lesson has not been taken.
+
 ## How accuracy is handled
 
 - **Biology:** every question and flashcard cites a textbook page, and each cited sentence was checked against that exact page of the book. The public site and repo carry page numbers only, not book text.
@@ -26,7 +30,7 @@ It is a static website (no server, no accounts). It works offline and keeps prog
 
 ## Adding a class
 
-Send the syllabus and textbook for the class to Claude. It reads the schedule and the book, builds a course pack in `src/<class>/`, adds a card to `courses.json`, and rebuilds. See `CLAUDE.md` for the steps.
+Send the syllabus and textbook for the class to Claude. It reads the schedule and the book, builds a course pack (lessons, practice, labs, plan) in `src/<class>/`, adds a card to `courses.json`, and rebuilds. See `CLAUDE.md` for the steps.
 
 ## Building
 

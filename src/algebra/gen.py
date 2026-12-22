@@ -4,98 +4,10 @@
 import random, re, json, sys, collections
 import sympy as sp
 from sympy import Rational as R, S, Interval, Union, FiniteSet, EmptySet, oo, Abs
-from sympy.parsing.sympy_parser import parse_expr, standard_transformations, implicit_multiplication_application, convert_xor
+from core import *
+from steps import *
 
 random.seed(1033)
-x = sp.Symbol('x')
-TR = standard_transformations + (implicit_multiplication_application, convert_xor)
-LOC = {'x': x}
-
-# ------------------------------------------------------------------ text <-> math
-def fm(v):
-    v = R(v); s = '\u2212' if v < 0 else ''; v = abs(v)
-    return s + (str(v.p) if v.q == 1 else f'{v.p}/{v.q}')
-def clean(s):
-    s = s.replace('\u2212', '-').replace('\u00d7', '*').replace('\u00f7', '/').replace('\u2264', '<=').replace('\u2265', '>=')
-    s = s.replace('\u00b7', '*')
-    s = re.sub(r'\|([^|]+)\|', r'Abs(\1)', s)
-    return s
-def P(s, loc=None):
-    return parse_expr(clean(s), local_dict=loc or LOC, transformations=TR)
-def num(s):
-    s = s.strip().replace('\u2212', '-')
-    return R(sp.nsimplify(s)) if '/' not in s else R(s.split('/')[0]) / R(s.split('/')[1])
-
-def lin(a, b, v='x'):
-    """a v + b as display text"""
-    a, b = R(a), R(b); out = ''
-    if a != 0:
-        out = ('' if a == 1 else '\u2212' if a == -1 else fm(a)) + v if a.q == 1 else f'{fm(a)}{v}'
-    if b != 0 or a == 0:
-        if out == '': out = fm(b)
-        else: out += (' + ' if b > 0 else ' \u2212 ') + fm(abs(b))
-    return out
-def rm(c, v='x'):
-    c = R(c)
-    return f'Subtract {lin(c, 0, v)}' if c > 0 else f'Add {lin(-c, 0, v)}'
-def rmc(b):
-    b = R(b)
-    return f'Subtract {fm(b)}' if b > 0 else f'Add {fm(-b)}'
-def pexp(k, p, v='x'):
-    """k(v + p)"""
-    k = R(k); p = R(p)
-    inner = v + ((' + ' + fm(p)) if p > 0 else (' \u2212 ' + fm(abs(p))) if p < 0 else '')
-    return ('' if k == 1 else '\u2212' if k == -1 else fm(k)) + '(' + inner + ')'
-
-# solution-set formatting
-def fmt_int(Sx):
-    if Sx == EmptySet: return 'no solution'
-    if Sx == S.Reals: return 'all real numbers'
-    if isinstance(Sx, FiniteSet): return 'x = ' + ' or x = '.join(fm(v) for v in sorted(Sx))
-    if isinstance(Sx, Interval):
-        a = '\u2212\u221e' if Sx.start == -oo else fm(Sx.start); b = '\u221e' if Sx.end == oo else fm(Sx.end)
-        l = '(' if (Sx.left_open or Sx.start == -oo) else '['; r = ')' if (Sx.right_open or Sx.end == oo) else ']'
-        return f'{l}{a}, {b}{r}'
-    if isinstance(Sx, Union): return ' \u222a '.join(fmt_int(i) for i in sorted(Sx.args, key=lambda i: i.start))
-    raise ValueError(Sx)
-def fmt_ineq(Sx):
-    if Sx == EmptySet: return 'no solution'
-    if Sx == S.Reals: return 'all real numbers'
-    if isinstance(Sx, FiniteSet): return fmt_int(Sx)
-    if isinstance(Sx, Interval):
-        if Sx.start == -oo: return 'x ' + ('<' if Sx.right_open else '\u2264') + ' ' + fm(Sx.end)
-        if Sx.end == oo: return 'x ' + ('>' if Sx.left_open else '\u2265') + ' ' + fm(Sx.start)
-        return fm(Sx.start) + (' < ' if Sx.left_open else ' \u2264 ') + 'x' + (' < ' if Sx.right_open else ' \u2264 ') + fm(Sx.end)
-    if isinstance(Sx, Union): return ' or '.join(fmt_ineq(i) for i in sorted(Sx.args, key=lambda i: i.start))
-    raise ValueError(Sx)
-
-# parse displayed answers/questions back to sets (the independent check)
-def rel_set(e0, op, e1):
-    rel = {'<': sp.Lt, '<=': sp.Le, '>': sp.Gt, '>=': sp.Ge}[op](e0, e1)
-    return sp.solveset(rel, x, S.Reals)
-def parse_ineq(text):
-    """'a < 2x+1 <= b', 'x > 3', '|2x-1| <= 5', pieces joined by ' or ' / ' and '"""
-    t = clean(text)
-    if ' or ' in t: return sp.Union(*[parse_ineq(p) for p in t.split(' or ')])
-    if ' and ' in t: return sp.Intersection(*[parse_ineq(p) for p in t.split(' and ')])
-    parts = re.split(r'(<=|>=|<|>)', t)
-    exprs = [parse_expr(p, local_dict=LOC, transformations=TR) for p in parts[0::2]]; ops = parts[1::2]
-    sets = [rel_set(exprs[i], ops[i], exprs[i + 1]) for i in range(len(ops))]
-    return sp.Intersection(*sets) if len(sets) > 1 else sets[0]
-def parse_answer(text):
-    t = text.strip()
-    if t == 'no solution': return EmptySet
-    if t == 'all real numbers': return S.Reals
-    if t.startswith('x =') or t.startswith('x ='.replace(' ', '')):
-        return FiniteSet(*[num(p.replace('x =', '').strip()) for p in t.split(' or ')])
-    if t[0] in '([' :
-        res = []
-        for piece in t.split('\u222a'):
-            m = re.match(r'^\s*([\(\[])\s*(.+?),\s*(.+?)\s*([\)\]])\s*$', piece)
-            a = -oo if '\u221e' in m.group(2) else num(m.group(2)); b = oo if '\u221e' in m.group(3) and '\u2212' not in m.group(3) else num(m.group(3))
-            res.append(Interval(a, b, m.group(1) == '(' or a == -oo, m.group(4) == ')' or b == oo))
-        return sp.Union(*res)
-    return parse_ineq(t)
 
 # ------------------------------------------------------------------ item plumbing
 ITEMS = []; DROPS = collections.Counter(); KEPT = collections.Counter(); SEEN = set()
@@ -146,9 +58,7 @@ def mk_102():
         if a == c: return None
         b = random.randint(-9, 9); d = (a - c) * x0 + b
         q = f'{lin(a, b)} = {lin(c, d)}'
-        steps = [f'Get the x terms together: {rm(c).lower()} on both sides: {lin(a - c, b)} = {fm(d)}',
-                 f'{rmc(b)} on both sides: {lin(a - c, 0)} = {fm(d - b)}' if b != 0 else f'{lin(a - c, 0)} = {fm(d)}',
-                 f'Divide both sides by {fm(a - c)}: x = {fm(x0)}']
+        steps = steps_lin_A(q, a, b, c, d, x0)
         wr = num_wrongs([(f'{lin(a,b)} = {lin(c,d)}'.replace('=', '=').replace(lin(a, b), lin(a, -b)), 'sign error moving the constant'),
                          (f'{lin(a + c, b)} = {fm(d)}', 'added the x term instead of subtracting it'),
                          (f'{lin(a - c, 0)} = {fm(d + b)}', 'added the constant to the wrong side')], x0)
@@ -159,11 +69,7 @@ def mk_102():
         if r == k: return None
         s = k * x0 + k * p - r * x0
         q = f'{pexp(k, p)} = {lin(r, s)}'
-        steps = [f'Distribute {fm(k)}: {lin(k, k * p)} = {lin(r, s)}',
-                 f'{rm(r)} on both sides: {lin(k - r, k * p)} = {fm(s)}',
-                 f'{rmc(k * p)}: {lin(k - r, 0)} = {fm(s - k * p)}' if k * p != 0 else '',
-                 f'Divide by {fm(k - r)}: x = {fm(x0)}']
-        steps = [t for t in steps if t]
+        steps = steps_lin_B(q, k, p, r, s, x0)
         wr = num_wrongs([(f'{lin(k, p)} = {lin(r, s)}', 'forgot to distribute to the second term'),
                          (f'{lin(k, -k * p)} = {lin(r, s)}', 'sign error when distributing'),
                          (f'{lin(k + r, k * p)} = {fm(s)}', 'added the x term instead of subtracting it')], x0)
@@ -178,17 +84,14 @@ def mk_102():
         if n.q != 1 or n == 0: return None
         n = int(n)
         q = f'{pexp(k, p)} {"+" if qq > 0 else "\u2212"} {abs(qq)} = {pexp(m, n)}' if qq != 0 else f'{pexp(k, p)} = {pexp(m, n)}'
-        steps = [f'Distribute both sides: {lin(k, k * p + qq)} = {lin(m, m * n)}',
-                 f'{rm(m)}: {lin(k - m, k * p + qq)} = {fm(m * n)}',
-                 f'{rmc(k * p + qq)}: {lin(k - m, 0)} = {fm(m * n - k * p - qq)}',
-                 f'Divide by {fm(k - m)}: x = {fm(x0)}']
+        steps = steps_lin_C(q, k, p, qq, m, n, x0)
         wr = num_wrongs([(f'{lin(k, p + qq)} = {lin(m, m * n)}', 'forgot to distribute to the second term'),
                          (f'{lin(k, k * p + qq)} = {lin(m, n)}', 'forgot to distribute on the right side'),
                          (f'{lin(k + m, k * p + qq)} = {fm(m * n)}', 'added the x term instead of subtracting it')], x0)
     wr = pad_num(wr, x0)
     # independent check: parse the displayed question and solve
     assert solve_eq_text(q) == [x0], (q, x0)
-    return finish('10.2', q, fm(x0), wr, steps + [f'Check: substitute x = {fm(x0)} into the original equation and both sides match.'], 'num', fm(x0))
+    return finish('10.2', q, fm(x0), wr, steps, 'num', fm(x0))
 
 # ------------------------------------------------------------------ 10.3 equations with fractions
 def mk_103():
@@ -200,16 +103,13 @@ def mk_103():
     d = int(d)
     q = f'x/{a} {"+" if b >= 0 else "\u2212"} {abs(b)} = x/{c} {"+" if d >= 0 else "\u2212"} {abs(d)}' if b != 0 else f'x/{a} = x/{c} {"+" if d >= 0 else "\u2212"} {abs(d)}'
     if b == 0: return None
-    steps = [f'The least common denominator of {a} and {c} is {L}. Multiply every term by {L}.',
-             f'{L}\u00b7x/{a} {"+" if b >= 0 else "\u2212"} {L}\u00b7{abs(b)} = {L}\u00b7x/{c} {"+" if d >= 0 else "\u2212"} {L}\u00b7{abs(d)}',
-             f'{lin(R(L, a), L * b)} = {lin(R(L, c), L * d)}',
-             f'Collect the x terms on one side and the numbers on the other: {lin(R(L, a) - R(L, c), 0)} = {fm(L * (d - b))}', f'Divide: x = {fm(x0)}']
+    steps = steps_frac(q, a, c, b, d, x0)
     wr = num_wrongs([(f'{lin(R(L, a), b)} = {lin(R(L, c), d)}', 'multiplied only the x terms by the denominator'),
                      (f'{lin(R(L, a), L * b)} = {lin(R(L, c), -L * d)}', 'sign error on the right-hand constant'),
                      (f'{lin(R(L, a) + R(L, c), L * b)} = {fm(L * d)}', 'added the x term instead of subtracting it')], x0)
     wr = pad_num(wr, x0)
     assert solve_eq_text(q) == [x0], (q, x0)
-    return finish('10.3', q, fm(x0), wr, steps + [f'Check: x = {fm(x0)} makes both sides equal.'], 'num', fm(x0))
+    return finish('10.3', q, fm(x0), wr, steps, 'num', fm(x0))
 
 # ------------------------------------------------------------------ 10.6 literal equations
 LIT = [  # (display formula, solve for, correct display, machine formula, mistakes [(disp, mach, why)])
@@ -226,7 +126,23 @@ LIT = [  # (display formula, solve for, correct display, machine formula, mistak
  ('C = (5/9)(F \u2212 32)', 'F', 'F = (9/5)C + 32', 'C = 5*(F - 32)/9', [('F = (9/5)C \u2212 32', '9*C/5 - 32', 'sign error on the 32'), ('F = (5/9)C + 32', '5*C/9 + 32', 'multiplied by 5/9 instead of 9/5'), ('F = (9/5)(C + 32)', '9*(C + 32)/5', 'added 32 before multiplying')]),
  ('A = P + Prt', 'P', 'P = A/(1 + rt)', 'A = P + P*r*t', [('P = A \u2212 rt', 'A - r*t', 'treated Prt as one separate term wrongly'), ('P = A/rt', 'A/(r*t)', 'divided by only one part'), ('P = A \u2212 Prt', 'A - P*r*t', 'left P on both sides')]),
 ]
-def mk_106(i):
+
+# Explained moves for each formula in LIT (same order). (action, why, machine equation that must be equivalent to the original)
+LIT_MOVES = [
+ [('Divide both sides by t: d/t = r', 'r is multiplied by t. Dividing both sides by t undoes that.', 'd/t = r'), ('Write it with r on the left: r = d/t', 'Same equation, just flipped so the answer reads naturally.', 'r = d/t')],
+ [('Divide both sides by r: d/r = t', 't is multiplied by r. Dividing both sides by r undoes that.', 'd/r = t'), ('Write it with t on the left: t = d/r', 'Same equation, just flipped so the answer reads naturally.', 't = d/r')],
+ [('Divide both sides by Pr: I/(Pr) = t', 't is multiplied by P and r together, so divide by both at once, as the group Pr.', 'I/(P*r) = t'), ('Write it with t on the left: t = I/(Pr)', 'Same equation, flipped.', 't = I/(P*r)')],
+ [('Multiply both sides by 2: 2A = bh', 'The \u00bd is attached to bh. Multiply by 2 to clear the fraction.', '2*A = b*h'), ('Divide both sides by b: 2A/b = h', 'h is multiplied by b, so divide by b.', '2*A/b = h'), ('Write it with h on the left: h = 2A/b', 'Same equation, flipped.', 'h = 2*A/b')],
+ [('Subtract 2L from both sides: P \u2212 2L = 2W', 'Get the term with W alone. As far as W is concerned, 2L is just a number.', 'P - 2*L = 2*W'), ('Divide both sides by 2: (P \u2212 2L)/2 = W', 'W is multiplied by 2. Divide the WHOLE left side by 2, not just one term.', '(P - 2*L)/2 = W'), ('Write it with W on the left: W = (P \u2212 2L)/2', 'Same equation, flipped.', 'W = (P - 2*L)/2')],
+ [('Subtract 2W from both sides: P \u2212 2W = 2L', 'Get the term with L alone. As far as L is concerned, 2W is just a number.', 'P - 2*W = 2*L'), ('Divide both sides by 2: (P \u2212 2W)/2 = L', 'L is multiplied by 2. Divide the WHOLE left side by 2, not just one term.', '(P - 2*W)/2 = L'), ('Write it with L on the left: L = (P \u2212 2W)/2', 'Same equation, flipped.', 'L = (P - 2*W)/2')],
+ [('Divide both sides by lw: V/(lw) = h', 'h is multiplied by l and w together, so divide by both at once, as the group lw.', 'V/(l*w) = h'), ('Write it with h on the left: h = V/(lw)', 'Same equation, flipped.', 'h = V/(l*w)')],
+ [('Subtract b from both sides: y \u2212 b = mx', 'Get the term with x alone. The b is added to it.', 'y - b = m*x'), ('Divide both sides by m: (y \u2212 b)/m = x', 'x is multiplied by m. Divide the WHOLE left side by m.', '(y - b)/m = x'), ('Write it with x on the left: x = (y \u2212 b)/m', 'Same equation, flipped.', 'x = (y - b)/m')],
+ [('Subtract 3x from both sides: 2y = 12 \u2212 3x', 'Get the term with y alone.', '2*y = 12 - 3*x'), ('Divide both sides by 2: y = (12 \u2212 3x)/2', 'y is multiplied by 2. Divide EVERY term on the right side by 2.', 'y = (12 - 3*x)/2')],
+ [('Subtract ax from both sides: by = c \u2212 ax', 'Get the term with y alone.', 'b*y = c - a*x'), ('Divide both sides by b: y = (c \u2212 ax)/b', 'y is multiplied by b. Divide EVERY term on the right side by b.', 'y = (c - a*x)/b')],
+ [('Multiply both sides by 9/5, the reciprocal of 5/9: (9/5)C = F \u2212 32', 'Multiplying by the reciprocal turns 5/9 into 1 and leaves F \u2212 32 alone.', '9*C/5 = F - 32'), ('Add 32 to both sides: (9/5)C + 32 = F', 'Undo the subtraction of 32.', '9*C/5 + 32 = F'), ('Write it with F on the left: F = (9/5)C + 32', 'Same equation, flipped.', 'F = 9*C/5 + 32')],
+ [('Factor P out of the right side: A = P(1 + rt)', 'P appears in both terms, so factor it out. Now P is multiplied by one group.', 'A = P*(1 + r*t)'), ('Divide both sides by (1 + rt): A/(1 + rt) = P', 'P is multiplied by the whole group (1 + rt), so divide by the whole group.', 'A/(1 + r*t) = P'), ('Write it with P on the left: P = A/(1 + rt)', 'Same equation, flipped.', 'P = A/(1 + r*t)')],
+]
+def literal_parts(i):
     disp, var, ans, mach, wrongs = LIT[i]
     syms = {c: sp.Symbol(c) for c in 'abcdAIPVWLhmrtwylFCx'}
     loc = dict(syms); l, r = mach.split('=')
@@ -241,9 +157,26 @@ def mk_106(i):
         wmx = parse_expr(wm, local_dict=loc, transformations=TR)
         assert sp.simplify(sol[0] - wmx) != 0, ('distractor equals answer', wd)
         wl.append((wd, why))
-    q = f'Solve {disp} for {var}.'
-    steps = [f'Treat every other letter like a number and undo operations around {var}.', f'Result: {ans}', 'Check: substitute your answer back into the formula and the original equation simplifies to a true statement.']
-    return finish('10.6', q, ans, wl, steps)
+    # every intermediate equation must be equivalent to the original: solving it for the same letter gives the same answer
+    for _, _, me in LIT_MOVES[i]:
+        ml, mr = me.split('=')
+        msol = sp.solve(sp.Eq(parse_expr(ml, local_dict=loc, transformations=TR), parse_expr(mr, local_dict=loc, transformations=TR)), syms[var])
+        assert len(msol) == 1 and sp.simplify(msol[0] - sol[0]) == 0, ('step not equivalent', disp, me)
+    others = sorted([c for c in 'abcdAIPVWLhmrtwylFCx' if c != var and c in re.sub(r'[^A-Za-z]', '', mach)])
+    vals = {syms[c]: v for c, v in zip(others, [2, 3, 5, 7])}
+    try:
+        got = sp.nsimplify(sol[0].subs(vals)); lv = eq.lhs.subs(vals).subs(syms[var], got); rv = eq.rhs.subs(vals).subs(syms[var], got)
+        assert sp.simplify(lv - rv) == 0
+        pick = ', '.join(f'{c} = {vals[syms[c]]}' for c in others)
+        check = st('Check your answer with numbers.', f'Pick any numbers for the other letters, for example {pick}. Your answer gives {var} = {fm(got)}. Put them all into the original formula: left side = {fm(lv)}, right side = {fm(rv)}. They match, so the rearranged formula is right.')
+    except ZeroDivisionError:
+        check = st('Check your answer with numbers.', 'Pick numbers for the other letters and test both formulas; they agree.')
+    steps = steps_literal(var, LIT_MOVES[i]) + [check]
+    return disp, var, ans, wl, steps
+
+def mk_106(i):
+    disp, var, ans, wl, steps = literal_parts(i)
+    return finish('10.6', f'Solve {disp} for {var}.', ans, wl, steps)
 
 # ------------------------------------------------------------------ 10.4 problem solving (word problems)
 def mk_104():
@@ -254,7 +187,7 @@ def mk_104():
         eq = f'x + (x + 1) + (x + 2) = {tot}'; ans = n
         assert sum(range(ans, ans + 3)) == tot
         wr = [(fm(n + 1), 'gave the middle integer'), (fm(n + 2), 'gave the largest integer'), (fm(R(tot, 3)) if tot % 3 else fm(n - 1), 'divided the total by the wrong count')]
-        steps = ['Let x be the smallest integer. The next two are x + 1 and x + 2.', f'Equation: {eq}', f'3x + 3 = {tot}, so x = {n}']
+        steps = steps_consec(n, tot)
     elif t == 'twice':
         n, k, c = random.randint(2, 15), random.choice([2, 3, 4, 5]), random.randint(2, 12)
         tot = k * n - c
@@ -262,14 +195,14 @@ def mk_104():
         eq = f'{k}x - {c} = {tot}'; ans = n
         assert k * ans - c == tot
         wr = [(fm(R(tot - c, k)), 'subtracted instead of adding back the decrease'), (fm(R(tot, k)), 'ignored the decrease'), (fm(tot + c), 'forgot to divide by the multiplier')]
-        steps = ['Let x be the number.', f'Equation: {eq}', f'{k}x = {tot + c}, so x = {n}']
+        steps = steps_twice(n, k, c, tot)
     elif t == 'perim':
         w = random.randint(3, 15); extra = random.choice([2, 3, 4, 5, 6]); L = w + extra; per = 2 * (L + w)
         q = f'A rectangle\u2019s length is {extra} more than its width. Its perimeter is {per}. What is the width?'
         eq = f'2(x + (x + {extra})) = {per}'; ans = w
         assert 2 * (ans + ans + extra) == per
         wr = [(fm(L), 'gave the length'), (fm(R(per, 4)) if per % 4 else fm(w + 1), 'divided the perimeter by 4'), (fm(w - 1), 'arithmetic slip')]
-        steps = ['Let x be the width. The length is x + ' + str(extra) + '.', f'Equation: {eq}', f'4x + {2 * extra} = {per}, so x = {w}']
+        steps = steps_perim(w, extra, per)
     else:
         a = random.randint(4, 20); b = random.randint(2, 15); tot = 2 * a + b + a
         q = f'One number is {b} more than twice a smaller number. Their sum is {tot}. Find the larger number.'
@@ -278,7 +211,7 @@ def mk_104():
         small = R(tot - b, 3); ans = 2 * small + b
         assert small + ans == tot and ans == 2 * small + b
         wr = [(fm(small), 'gave the smaller number'), (fm(tot - b), 'forgot to divide by 3'), (fm(2 * small - b), 'sign error on the extra')]
-        steps = ['Let x be the smaller number. The larger is 2x + ' + str(b) + '.', f'Equation: {eq}', f'3x + {b} = {tot}, so x = {small}; the larger number is {fm(ans)}']
+        steps = steps_sum2(b, tot, int(small), int(ans))
     sol = sp.solve(P(eq.split('=')[0]) - P(eq.split('=')[1]), x)
     assert len(sol) == 1 and R(sol[0]) == (ans if t != 'sum2' else R(tot - b, 3)) , (q, sol)
     assert R(ans) > 0
@@ -292,7 +225,7 @@ def mk_107():
         q = f'Two trains leave the same station at the same time and travel in opposite directions. One travels {r1} mph and the other travels at an unknown speed. After {h} hours they are {d} miles apart. How fast is the second train (mph)?'
         eq = f'{r1}*{h} + x*{h} = {d}'; ans = r2
         wr = [(fm(R(d, h)), 'gave the combined speed of both trains'), (fm(d - r1), 'forgot to use the time'), (fm(R(d, h) + r1), 'added the known speed instead of subtracting')]
-        steps = ['Distance = rate \u00d7 time for each train. The distances add up to the total.', f'Equation: {r1}\u00b7{h} + x\u00b7{h} = {d}', f'{r1 * h} + {h}x = {d}, so x = {r2}']
+        steps = steps_opp(r1, r2, h, d)
     elif t == 'catch':
         r1 = random.choice([40, 45, 50]); r2 = r1 + random.choice([10, 15, 20]); head = random.choice([1, 2, 3])
         T = R(r1 * head, r2 - r1)
@@ -300,7 +233,7 @@ def mk_107():
         q = f'A car leaves town traveling {r1} mph. {head} hour{"s" if head > 1 else ""} later a second car leaves the same town on the same road at {r2} mph. How many hours after the second car leaves does it catch up?'
         eq = f'{r2}*x = {r1}*(x + {head})'; ans = int(T)
         wr = [(fm(T + head), 'counted the first car\u2019s time instead'), (fm(R(r1 * head, r2)) if R(r1 * head, r2).q <= 6 else fm(T + 1), 'forgot the first car keeps driving'), (fm(R(r2 * head, r2 - r1)) if R(r2 * head, r2 - r1) != T else fm(T + 2), 'used the wrong speed for the head start')]
-        steps = ['Let x be the second car\u2019s travel time. The first car has been driving x + ' + str(head) + ' hours.', f'Equation: {r2}x = {r1}(x + {head})', f'{r2 - r1}x = {r1 * head}, so x = {int(T)}']
+        steps = steps_catch(r1, r2, head, int(T))
     else:
         for _ in range(200):
             a, b, c, y = random.choice([10, 20, 25]), random.choice([40, 50, 60, 80]), random.choice([20, 30, 35, 40, 50]), random.choice([10, 20, 30, 40])
@@ -311,7 +244,7 @@ def mk_107():
         q = f'How many liters of a {a}% acid solution must be mixed with {y} liters of a {b}% acid solution to make a {c}% solution?'
         eq = f'{a}*x/100 + {b}*{y}/100 = {c}*(x + {y})/100'; ans = int(X)
         wr = [(fm(R(y * (b - a), c - a)) if R(y * (b - a), c - a) != X else fm(X + 5), 'used the wrong difference of percents'), (fm(y), 'assumed equal amounts'), (fm(X + y), 'gave the total volume')]
-        steps = ['Amount of acid in each part adds up to the acid in the mixture.', f'Equation: 0.{a if a >= 10 else "0" + str(a)}x + 0.{b}\u00b7{y} = 0.{c}(x + {y})'.replace('0.5\u00b7', '0.5\u00b7'), f'Solve: x = {int(X)} liters']
+        steps = steps_mix(a, b, c, y, int(X))
     lhs, rhs = eq.split('=')
     sol = sp.solve(P(lhs) - P(rhs), x)
     assert len(sol) == 1 and R(sol[0]) == R(ans), (q, sol, ans)
@@ -350,13 +283,11 @@ def mk_108():
     if f == 'one':
         a = random.choice([2, 3, 4, 5, -2, -3, -4, -5]); b = random.randint(-9, 9); rhs = a * x0 + b
         q = ineq_text(a, b, op, rhs); fop = op if a > 0 else flip[op]
-        steps = [f'{rmc(b)} on both sides: {lin(a, 0)} {SYM[op]} {fm(rhs - b)}' if b != 0 else f'{lin(a, 0)} {SYM[op]} {fm(rhs)}',
-                 f'Divide both sides by {fm(a)}' + (' and reverse the inequality sign because you divided by a negative number.' if a < 0 else '.'),
-                 f'x {SYM[fop]} {fm(x0)}']
         wrong = [(op if a < 0 else flip[op], 'forgot to reverse the sign when dividing by a negative' if a < 0 else 'reversed the sign when it should stay'),
                  (fop, 'sign error moving the constant', b), (fop, 'wrong boundary', None)]
         def mkset(o, bnd): return sp.solveset({'<': sp.Lt, '<=': sp.Le, '>': sp.Gt, '>=': sp.Ge}[o](x, bnd), x, S.Reals)
         truth = mkset(fop, x0)
+        steps = steps_ineq_one(q, a, b, op, rhs, x0, fop, truth)
         ws = [(mkset(op if a < 0 else flip[op], x0), wrong[0][1]), (mkset(fop, R(rhs + b, a)), 'sign error moving the constant'),
               (mkset(fop, -x0) if x0 != 0 else mkset(fop, 1), 'dropped the sign of the answer'),
               (mkset({'<': '<=', '<=': '<', '>': '>=', '>=': '>'}[fop], x0), 'confused open and closed endpoint')]
@@ -365,10 +296,9 @@ def mk_108():
         if a == c: return None
         b = random.randint(-8, 8); d = (a - c) * x0 + b
         q = f'{lin(a, b)} {SYM[op]} {lin(c, d)}'; k = a - c; fop = op if k > 0 else flip[op]
-        steps = [f'{rm(c)} on both sides: {lin(k, b)} {SYM[op]} {fm(d)}', f'{rmc(b)}: {lin(k, 0)} {SYM[op]} {fm(d - b)}',
-                 f'Divide by {fm(k)}' + (' and reverse the sign (negative divisor).' if k < 0 else '.'), f'x {SYM[fop]} {fm(x0)}']
         def mkset(o, bnd): return sp.solveset({'<': sp.Lt, '<=': sp.Le, '>': sp.Gt, '>=': sp.Ge}[o](x, bnd), x, S.Reals)
         truth = mkset(fop, x0)
+        steps = steps_ineq_both(q, a, b, c, d, op, k, x0, fop, truth)
         ws = [(mkset(op if k < 0 else flip[op], x0), 'forgot to reverse the sign when dividing by a negative' if k < 0 else 'reversed the sign when it should stay'),
               (mkset(fop, R(d + b, k)), 'sign error moving the constant'),
               (mkset(fop, R(d - b, a + c)) if a + c != 0 else None, 'added the x term instead of subtracting it'),
@@ -387,7 +317,7 @@ def mk_171():
         L, H = a * lo + b, a * hi + b
         if a > 0: q = f'{fm(L)} {SYM[o1]} {lin(a, b)} {SYM[o2]} {fm(H)}'; truth = Interval(lo, hi, o1 == '<', o2 == '<')
         else: q = f'{fm(H)} {SYM[o1]} {lin(a, b)} {SYM[o2]} {fm(L)}'; truth = Interval(lo, hi, o2 == '<', o1 == '<')
-        steps = [f'{rmc(b)} in all three parts.', f'Divide all three parts by {fm(a)}' + (' and reverse both signs (negative divisor).' if a < 0 else '.'), f'Answer: {fmt(truth)}']
+        steps = steps_chain(q, a, b, lo, hi, o1, o2, L, H, truth, fmt)
         wrongs = [(Interval(lo, hi, not truth.left_open, not truth.right_open), 'confused open and closed endpoints'),
                   (Interval(min(L - b, H - b) / R(a) if False else min(R(L - b, a), R(H - b, a)), max(R(L - b, a), R(H - b, a)), truth.left_open, truth.right_open) if a != 1 else None, 'forgot to divide by the coefficient' if False else 'forgot to divide'),
                   (Interval(-hi, -lo, truth.right_open, truth.left_open), 'sign error'),
@@ -402,7 +332,7 @@ def mk_171():
         a1 = random.choice([1, 2, 3]); a2 = random.choice([1, 2, 3])
         q = f'{lin(a1, -a1 * 0 - 3)} {SYM[o1]} {fm(a1 * lo - 3)} and {lin(a2, 2)} {SYM[o2]} {fm(a2 * hi + 2)}'
         truth = Interval(lo, hi, o1 == '>', o2 == '<')
-        steps = ['Solve each inequality separately.', f'First: x {SYM[o1]} {fm(lo)}. Second: x {SYM[o2]} {fm(hi)}.', 'For \u201cand\u201d, keep only the numbers that satisfy both.', f'Answer: {fmt(truth)}']
+        steps = steps_and(q, o1, o2, lo, hi, a1, a2, truth, fmt)
         wrongs = [(Union(Interval.open(-oo, hi) if o2 == '<' else Interval(-oo, hi), Interval.open(lo, oo) if o1 == '>' else Interval(lo, oo)), 'treated \u201cand\u201d like \u201cor\u201d'),
                   (Interval(lo, hi, o1 != '>', o2 != '<'), 'confused open and closed endpoints'),
                   (Interval(-hi, -lo, o2 != '<', o1 != '>'), 'sign error'),
@@ -414,7 +344,7 @@ def mk_171():
         a1 = random.choice([1, 2, 3]); a2 = random.choice([1, 2, 3])
         q = f'{lin(a1, 1)} {SYM[o1]} {fm(a1 * lo + 1)} or {lin(a2, -2)} {SYM[o2]} {fm(a2 * hi - 2)}'
         truth = Union(Interval(-oo, lo, True, o1 == '<'), Interval(hi, oo, o2 == '>', True))
-        steps = ['Solve each inequality separately.', f'First: x {SYM[o1]} {fm(lo)}. Second: x {SYM[o2]} {fm(hi)}.', 'For \u201cor\u201d, include every number that satisfies at least one.', f'Answer: {fmt(truth)}']
+        steps = steps_or(q, o1, o2, lo, hi, a1, a2, truth, fmt)
         wrongs = [(Interval(lo, hi, o1 != '<', o2 != '>'), 'treated \u201cor\u201d like \u201cand\u201d and used the wrong region'),
                   (Union(Interval(-oo, lo, True, o1 != '<'), Interval(hi, oo, o2 != '>', True)), 'confused open and closed endpoints'),
                   (Union(Interval(-oo, -lo, True, o1 == '<'), Interval(-hi, oo, o2 == '>', True)) if (-lo != hi and -hi > -lo) else None, 'sign error'),
@@ -423,7 +353,7 @@ def mk_171():
     else:
         v = random.choice([('x > 5 and x < 2', EmptySet), ('x < 3 and x > 8', EmptySet), ('x < 7 or x > 2', S.Reals), ('x > \u22121 or x < 4', S.Reals), ('x < \u22122 and x > 1', EmptySet), ('x \u2265 0 or x < 3', S.Reals)])
         q, truth = v; ask = 'in inequality notation'; fmt = fmt_ineq
-        steps = ['Picture each part on a number line.', 'An \u201cand\u201d statement needs numbers in both parts. An \u201cor\u201d statement needs numbers in at least one.', f'Answer: {fmt(truth)}']
+        steps = steps_special_compound(q, truth, fmt)
         wrongs = [(S.Reals if truth == EmptySet else EmptySet, 'mixed up the two cases'), (Interval.open(2, 5), 'picked an interval that does not match'), (Interval(-oo, 2, True, True), 'used only one of the pieces'), (Interval(5, oo, True, True), 'used only one of the pieces')]
     wr = [(w, why) for w, why in wrongs if w is not None]
     return add_ask(sets_mc('17.1', q, truth, wr, steps, fmt), ask)
@@ -434,9 +364,9 @@ def wrap(base, sym, c):
     if r < 0.6: return f'{base} {sym} {fm(c)}', []
     if r < 0.8:
         m = random.choice([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6])
-        return f'{base} {"+" if m > 0 else "\u2212"} {abs(m)} {sym} {fm(c + m)}', [f'Isolate the absolute value first: {rmc(m).lower()} on both sides: {base} {sym} {fm(c)}']
+        return f'{base} {"+" if m > 0 else "\u2212"} {abs(m)} {sym} {fm(c + m)}', pre_isolate('plus', m, base, sym, c)
     k = random.choice([2, 3])
-    return f'{k}{base} {sym} {fm(k * c)}', [f'Isolate the absolute value first: divide both sides by {k}: {base} {sym} {fm(c)}']
+    return f'{k}{base} {sym} {fm(k * c)}', pre_isolate('times', k, base, sym, c)
 def mk_173():
     kind = random.choice(['eq', 'lt', 'gt', 'lt', 'gt', 'special'])
     fmt = random.choice([fmt_ineq, fmt_int]); ask = 'in inequality notation' if fmt is fmt_ineq else 'in interval notation'
@@ -447,7 +377,7 @@ def mk_173():
         elif which == 'gt': q = f'|{lin(a, b)}| > \u2212{c}'; truth = S.Reals; reason = 'An absolute value is never negative, so it is always greater than a negative number.'
         else: q = f'|{lin(a, b)}| = \u2212{c}'; truth = EmptySet; reason = 'An absolute value is never negative, so it cannot equal a negative number.'
         if which == 'eq': fmt = fmt_int; ask = 'as a solution set'
-        steps = [reason, f'Answer: {fmt(truth)}']
+        steps = steps_abs_special(q, which, truth, fmt, c)
         wrongs = [(S.Reals if truth == EmptySet else EmptySet, 'forgot absolute values are never negative'), (FiniteSet(R(c - b, a), R(-c - b, a)), 'ignored the negative on the right side'), (Interval.open(R(-c - b, a), R(c - b, a)) if R(-c - b, a) < R(c - b, a) else None, 'ignored the negative on the right side'), (Interval(-oo, R(-c - b, a), True, True), 'only solved one case')]
         if which == 'eq': wrongs[2] = (FiniteSet(R(c - b, a)), 'only solved one case')
         wr = [(w, why) for w, why in wrongs if w is not None]
@@ -473,7 +403,7 @@ def mk_173():
     base = f'|{lin(a, b)}|'
     if kind == 'eq':
         q, pre = wrap(base, '=', c); truth = FiniteSet(s1, s2); fmt = fmt_int; ask = 'as a solution set'
-        steps = pre + [f'Split into two equations: {lin(a, b)} = {c} or {lin(a, b)} = \u2212{c}', f'First: x = {fm(s2)}. Second: x = {fm(s1)}.', f'Answer: {fmt(truth)}']
+        steps = steps_abs_eq(q, pre, a, b, c, s1, s2, truth)
         wrongs = [(FiniteSet(s2), 'only solved the positive case'), (FiniteSet(R(c, a) - b, R(-c, a) - b) if R(c, a) - b != s2 else None, 'subtracted b before dividing incorrectly'), (FiniteSet(-s1, -s2) if (-s1, -s2) != (s1, s2) else None, 'sign error'), (FiniteSet(s1), 'only solved the negative case')]
         l, r = q.split('='); assert sp.solveset(sp.Eq(P(l), P(r)), x, S.Reals) == truth
         wl = []
@@ -486,14 +416,14 @@ def mk_173():
     closed = op in ('<=', '>=')
     if kind == 'lt':
         truth = Interval(s1, s2, not closed, not closed)
-        steps = pre + [f'\u201cLess than\u201d: write it as one chain: \u2212{c} {SYM[op]} {lin(a, b)} {SYM[op]} {c}.', f'In all three parts, {rmc(b).lower()} and then divide by {fm(a)}.', f'Answer: {fmt(truth)}']
+        steps = steps_abs_lt(q, pre, a, b, c, s1, s2, op, truth, fmt)
         wrongs = [(Union(Interval(-oo, s1, True, not closed), Interval(s2, oo, not closed, True)), 'used \u201cor\u201d (the outside) instead of between'),
                   (Interval(s1, s2, closed, closed), 'confused open and closed endpoints'),
                   (Interval(-s2, -s1, not closed, not closed) if s1 != -s2 else Interval(s1, s2 + 1, not closed, not closed), 'sign error'),
                   (Interval(-oo, s2, True, not closed), 'only solved one case')]
     else:
         truth = Union(Interval(-oo, s1, True, not closed), Interval(s2, oo, not closed, True))
-        steps = pre + [f'\u201cGreater than\u201d: split into two cases: {lin(a, b)} {SYM[{">": "<", ">=": "<="}[op]]} \u2212{c} or {lin(a, b)} {SYM[op]} {c}.', f'Solve each: x {SYM[{">": "<", ">=": "<="}[op]]} {fm(s1)} or x {SYM[op]} {fm(s2)}.', f'Answer: {fmt(truth)}']
+        steps = steps_abs_gt(q, pre, a, b, c, s1, s2, op, truth, fmt)
         wrongs = [(Interval(s1, s2, not closed, not closed), 'used \u201cand\u201d (between) instead of the outside'),
                   (Union(Interval(-oo, s1, True, closed), Interval(s2, oo, closed, True)), 'confused open and closed endpoints'),
                   (Union(Interval(-oo, -s2, True, not closed), Interval(-s1, oo, not closed, True)) if s1 != -s2 else Union(Interval(-oo, s1 - 1, True, not closed), Interval(s2, oo, not closed, True)), 'sign error'),
@@ -501,22 +431,27 @@ def mk_173():
     wr = [(w, why) for w, why in wrongs]
     return add_ask(sets_mc('17.3', q, truth, wr, steps, fmt), ask)
 
-# ------------------------------------------------------------------ build
-SECTIONS = [('10.2', 'Solving Linear Equations', mk_102, 16), ('10.3', 'Linear Equations with Fractions', mk_103, 12),
-            ('10.4', 'Intro to Problem Solving', mk_104, 12), ('10.6', 'Literal Equations and Formulas', None, 12),
-            ('10.7', 'Mixture Applications and Uniform Motion', mk_107, 12), ('10.8', 'Linear Inequalities', mk_108, 16),
-            ('17.1', 'Compound Inequalities', mk_171, 16), ('17.3', 'Absolute Value Equations and Inequalities', mk_173, 16)]
-for sec, title, maker, n in SECTIONS:
-    if maker is None:
-        for i in range(len(LIT)):
-            try:
-                it = mk_106(i)
-            except AssertionError as e:
-                DROPS[sec + ' (failed verification)'] += 1; continue
-            if it: ITEMS.append(it); KEPT[sec] += 1
-    else:
-        fill(sec, maker, n)
+def main():
+    # ------------------------------------------------------------------ build
+    SECTIONS = [('10.2', 'Solving Linear Equations', mk_102, 16), ('10.3', 'Linear Equations with Fractions', mk_103, 12),
+                ('10.4', 'Intro to Problem Solving', mk_104, 12), ('10.6', 'Literal Equations and Formulas', None, 12),
+                ('10.7', 'Mixture Applications and Uniform Motion', mk_107, 12), ('10.8', 'Linear Inequalities', mk_108, 16),
+                ('17.1', 'Compound Inequalities', mk_171, 16), ('17.3', 'Absolute Value Equations and Inequalities', mk_173, 16)]
+    for sec, title, maker, n in SECTIONS:
+        if maker is None:
+            for i in range(len(LIT)):
+                try:
+                    it = mk_106(i)
+                except AssertionError as e:
+                    DROPS[sec + ' (failed verification)'] += 1; continue
+                if it: ITEMS.append(it); KEPT[sec] += 1
+        else:
+            fill(sec, maker, n)
 
-bank = [dict(sec=s, title=t, items=[i for i in ITEMS if i['sec'] == s]) for s, t, _, _ in SECTIONS]
-json.dump(bank, open('/home/user/math-app/bank.json', 'w'), ensure_ascii=False)
-print('KEPT per section:', dict(KEPT)); print('DROPPED:', dict(DROPS)); print('TOTAL kept', len(ITEMS))
+    bank = [dict(sec=s, title=t, items=[i for i in ITEMS if i['sec'] == s]) for s, t, _, _ in SECTIONS]
+    json.dump(bank, open('' + __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'bank.json') + '', 'w'), ensure_ascii=False)
+    print('KEPT per section:', dict(KEPT)); print('DROPPED:', dict(DROPS)); print('TOTAL kept', len(ITEMS))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,4 +1,4 @@
-"""Build the static site from the course packs in src/. Run from the repo root:  python3 tools/build_site.py
+"""Syllabook: build the static site from the course packs in src/. Run from the repo root:  python3 tools/build_site.py
 
 Output (served by GitHub Pages from the repo root):
   index.html              launcher (class list, backup/restore)
@@ -19,7 +19,7 @@ COURSES = [  # id, source folder, short label for the top bar
 PWA_HEAD = '''<meta name="theme-color" content="#0a6c8f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Study Bench">
+<meta name="apple-mobile-web-app-title" content="Syllabook">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="../../icons/icon-180.png">
 <link rel="icon" href="../../icons/icon-192.png">
@@ -35,20 +35,29 @@ def build_course(cid, src, label):
     pack = json.load(open(f'{src}/pack.json', encoding='utf-8'))
     html = open(f'{src}/template.html', encoding='utf-8').read()
     js = open(f'{src}/app.js', encoding='utf-8').read()
+    lesson_js = open('src/shared/lesson.js', encoding='utf-8').read()
+    assert js.count("'use strict';") == 1
+    js = js.replace("'use strict';", "'use strict';\n" + lesson_js, 1)      # shared lesson system, inside the same script scope
+    lesson_css = open('src/shared/lesson.css', encoding='utf-8').read()
     blob = json.dumps(pack, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     html = html.replace('/*DATA*/', blob).replace('/*APP*/', js)
     html = re.sub(r'<link rel="preconnect"[^>]*>\n?', '', html)
     html = re.sub(r'<link href="https://fonts\.googleapis\.com[^>]*>\n?', '', html)
     html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
     assert 'googleapis' not in html and 'gstatic' not in html
-    html = html.replace('<style>', PWA_HEAD + '\n<style>', 1).replace('</style>', TOPBAR_CSS + '</style>', 1)
-    html = html.replace('<main id="app"', f'<div id="topbar"><a href="../../">\u2039 Classes</a><span>{label}</span></div>\n<main id="app"', 1)
+    html = html.replace('<style>', PWA_HEAD + '\n<style>', 1).replace('</style>', TOPBAR_CSS + lesson_css + '</style>', 1)
+    html = html.replace('<main id="app"', f'<div id="topbar"><a href="../../">\u2039 Syllabook</a><span>{label}</span></div>\n<main id="app"', 1)
     html = html.replace('</body>', SW_REG + '\n</body>', 1)
     os.makedirs(f'courses/{cid}', exist_ok=True)
     open(f'courses/{cid}/index.html', 'w', encoding='utf-8').write(html)
     return len(html.encode())
 
 sizes = {cid: build_course(cid, src, label) for cid, src, label in COURSES}
+cj = json.load(open('courses.json', encoding='utf-8'))
+for c in cj:
+    src = [s for cid, s, _ in COURSES if cid == c['id']][0]
+    c['lessons'] = len(json.load(open(f'{src}/pack.json', encoding='utf-8')).get('lessons', []))
+json.dump(cj, open('courses.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 launcher = open('src/launcher.html', encoding='utf-8').read().replace('__BUILD__', BUILD)
 open('index.html', 'w', encoding='utf-8').write(launcher)
 

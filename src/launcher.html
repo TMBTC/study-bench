@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Study Bench</title>
+<title>Syllabook</title>
 <meta name="theme-color" content="#0a6c8f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Study Bench">
+<meta name="apple-mobile-web-app-title" content="Syllabook">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -35,6 +35,8 @@ a.btn.primary,button.btn.primary{background:var(--accent);color:var(--accent-ink
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 textarea{font:13px/1.3 var(--mono);color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:110px}
 .hint{border-style:dashed}
+.bar{height:8px;background:var(--tag);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .ok{color:var(--good);font-weight:600}.err{color:var(--bad);font-weight:600}
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 </style>
@@ -42,9 +44,9 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 <body>
 <main>
   <header>
-    <p class="eyebrow">Study Bench</p>
-    <h1>My classes</h1>
-    <p class="muted">Verified practice, hands-on labs and a plan for each class. Everything saves on this phone and works offline.</p>
+    <p class="eyebrow">Syllabus + textbook</p>
+    <h1>Syllabook</h1>
+    <p class="muted">One place for all your classes. Each class has lessons, checked practice, hands-on labs and a plan built from its syllabus and textbook. Everything saves on this phone and works offline.</p>
   </header>
   <div id="install" class="card hint" hidden>
     <b>Put it on your Home Screen</b>
@@ -79,15 +81,19 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     $('#classes').append(el('section', {class: 'card'},
       el('div', {class: 'row'}, el('span', {class: 'tag'}, c.code), el('span', {class: 'small muted'}, c.term)),
       el('h2', {}, c.name), el('p', {class: 'small muted'}, c.note),
+      el('p', {class: 'small muted'}, 'Textbook: ' + c.book),
+      el('div', {class: 'bar'}, el('i', {style: 'width:' + (c.lessons ? Math.round(100 * lessonsDone(S) / c.lessons) : 0) + '%'})),
+      el('p', {class: 'small muted'}, c.lessons ? `Lessons: ${lessonsDone(S)} of ${c.lessons} done` : 'Lessons: coming soon'),
       el('div', {class: 'stats'}, stat(tot.a || 0, 'answered'), stat(acc == null ? '\u2014' : acc + '%', 'right'), stat(streak(S.days), 'day streak')),
-      el('a', {class: 'btn primary', href: c.path}, 'Open')));
+      el('div', {class: 'two'}, el('a', {class: 'btn primary', href: c.path}, 'Open'), el('a', {class: 'btn', href: c.path + '#plan'}, 'Syllabus plan'))));
   }
+  function lessonsDone(S) { return Object.values(S.lessons || {}).filter(r => r && r.done).length; }
   function stat(n, l) { return el('div', {class: 'stat'}, el('b', {}, String(n)), el('span', {}, l)); }
   const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && /iphone|ipad/i.test(navigator.userAgent)) $('#install').hidden = false;
   const say = (m, ok) => { const e = $('#msg'); e.textContent = m; e.className = 'small ' + (ok ? 'ok' : 'err'); };
   $('#copy').addEventListener('click', async () => {
-    const out = {app: 'study-bench', saved: new Date().toISOString(), data: {}};
+    const out = {app: 'syllabook', saved: new Date().toISOString(), data: {}};
     for (const c of courses) { try { const v = localStorage.getItem(c.key); if (v) out.data[c.key] = JSON.parse(v); } catch (e) {} }
     const text = JSON.stringify(out); $('#box').value = text;
     try { await navigator.clipboard.writeText(text); say('Copied. Paste it into Notes to keep it.', true); }
@@ -96,14 +102,14 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
   $('#restore').addEventListener('click', () => {
     try {
       const o = JSON.parse($('#box').value);
-      if (o.app !== 'study-bench' || !o.data) throw new Error('not a backup');
+      if (!['syllabook', 'study-bench'].includes(o.app) || !o.data) throw new Error('not a backup');
       const keys = courses.map(c => c.key); let n = 0;
       for (const [k, v] of Object.entries(o.data)) if (keys.includes(k)) { localStorage.setItem(k, JSON.stringify(v)); n++; }
       say(`Restored progress for ${n} class${n === 1 ? '' : 'es'}. Reopen a class to see it.`, true); setTimeout(() => location.reload(), 900);
-    } catch (e) { say('That text is not a Study Bench backup. Copy it again from the original phone.', false); }
+    } catch (e) { say('That text is not a Syllabook backup. Copy it again from the original phone.', false); }
   });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  $('#ver').textContent = 'Study Bench \u00b7 build __BUILD__';
+  $('#ver').textContent = 'Syllabook \u00b7 build __BUILD__';
 })();
 </script>
 </body>
