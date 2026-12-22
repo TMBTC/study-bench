@@ -8,7 +8,17 @@ from core import *
 SYMS = {'<': '<', '<=': '\u2264', '>': '>', '>=': '\u2265'}
 FLIP = {'<': '>', '<=': '>=', '>': '<', '>=': '<='}
 
-def st(action, why=''): return [action, why]
+REL = re.compile(r'[=<>\u2264\u2265]')
+def st(action, why=''):
+    """[action, why, result]. If the action ends in ': <equation or answer>', the equation is split out so the app can show it big."""
+    text, eq = action, ''
+    if ': ' in action:
+        left, right = action.rsplit(': ', 1)
+        if (REL.search(right) or left.lower().startswith(('write the answer', 'answer', 'write it with'))) and not right.rstrip().endswith('.'):
+            text, eq = left, right.strip()
+            for tail in ('. Equation', ' Equation'):
+                if text.endswith(tail): text = text[: -len(tail)] + ('.' if tail.startswith('.') else '')
+    return [text, why, eq]
 def op_word(c): return 'subtract' if R(c) > 0 else 'add'
 def vs(v): return fm(v)
 
@@ -126,11 +136,12 @@ def steps_catch(r1, r2, head, T):
 def steps_mix(a, b, c, y, X):
     A, B, C = R(a, 100), R(b, 100), R(c, 100)
     acid = A * X + B * y; tot = C * (X + y); assert acid == tot
-    return [st('Organize by the amount of pure acid in each part (strength \u00d7 liters).', f'{a}% solution: {a}% of x liters = {vs(A)}x. {b}% solution: {b}% of {y} liters = {vs(B * y)}. Mixture: {c}% of (x + {y}) liters = {vs(C)}(x + {y}).'),
-            st(f'The acid in the two parts adds up to the acid in the mixture: {vs(A)}x + {vs(B * y)} = {vs(C)}(x + {y})', 'Mixing does not create or destroy acid, only combines it.'),
-            st(f'Distribute and move the x terms together: {vs(A - C)}x = {vs(C * y - B * y)}', f'{vs(C)}(x + {y}) = {vs(C)}x + {vs(C * y)}. Subtract {vs(C)}x from both sides and {vs(B * y)} from both sides.'),
-            st(f'Divide both sides by {vs(A - C)}: x = {X}', 'Dividing by a negative number just changes signs in an equation.' if A - C < 0 else 'Divide to get x alone.'),
-            st('Check against the story.', f'Acid: {vs(A)}\u00b7{X} + {vs(B)}\u00b7{y} = {vs(A * X)} + {vs(B * y)} = {vs(acid)}. Mixture: {vs(C)}\u00b7{X + y} = {vs(tot)}. They match.')]
+    d = lambda v: format(float(v), 'g').replace('-', '\u2212')
+    return [st('Organize by the amount of pure acid in each part (strength \u00d7 liters).', f'{a}% solution: {a}% of x liters = {d(A)}x. {b}% solution: {b}% of {y} liters = {d(B * y)}. Mixture: {c}% of (x + {y}) liters = {d(C)}(x + {y}).'),
+            st(f'The acid in the two parts adds up to the acid in the mixture: {d(A)}x + {d(B * y)} = {d(C)}(x + {y})', 'Mixing does not create or destroy acid, only combines it. Percents are written as decimals.'),
+            st(f'Distribute and move the x terms together: {d(A - C)}x = {d(C * y - B * y)}', f'{d(C)}(x + {y}) = {d(C)}x + {d(C * y)}. Subtract {d(C)}x from both sides and {d(B * y)} from both sides.'),
+            st(f'Divide both sides by {d(A - C)}: x = {X}', 'Dividing by a negative number just changes signs in an equation.' if A - C < 0 else 'Divide to get x alone.'),
+            st('Check against the story.', f'Acid: {d(A)}\u00b7{X} + {d(B)}\u00b7{y} = {d(A * X)} + {d(B * y)} = {d(acid)}. Mixture: {d(C)}\u00b7{X + y} = {d(tot)}. They match.')]
 
 # ---------------------------------------------------------------- 10.6 literal equations
 def steps_literal(var, moves):

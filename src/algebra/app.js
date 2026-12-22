@@ -157,12 +157,12 @@ function question() {
   const el = h('div', {class: 'stack'},
     h('div', {class: 'row'}, h('span', {class: 'tag'}, x.sec + ' ' + TITLES[x.sec].split(' ')[0]), h('span', {class: 'muted small'}, `${run.i + 1} / ${run.items.length}`)),
     h('div', {class: 'bar'}, h('i', {style: `width:${100 * run.i / run.items.length}%`})),
-    promptOf(x) && h('p', {class: 'muted'}, promptOf(x)), h('p', {class: 'qtext'}, x.q));
+    promptOf(x) && h('p', {class: 'muted'}, promptOf(x)), h('p', {class: 'qtext'}, FM(x.q)));
   if (mode === 'choices') {
     el.append(h('div', {class: 'opts'}, it.opts.map((o, k) => {
       let cls = 'opt';
       if (done && !run.test) { if (o.ok) cls += ' right'; else if (k === it.pick) cls += ' wrong'; } else if (it.pick === k) cls += ' picked';
-      return h('button', {class: cls, disabled: done && !run.test ? '' : null, onclick: () => choose(k)}, o.t);
+      return h('button', {class: cls, disabled: done && !run.test ? '' : null, onclick: () => choose(k)}, FM(o.t));
     })));
   } else if (mode === 'type') {
     if (!done) {
@@ -177,14 +177,14 @@ function question() {
   if (done || (run.test && it.pick != null)) el.append(h('button', {class: 'btn primary', onclick: next}, run.i + 1 === run.items.length ? 'See results' : 'Next'));
   return el;
 }
-const reveal = x => [h('section', {class: 'card'}, h('b', {}, 'Answer: ' + x.a), stepList(x.steps), checked(x))];
+const reveal = x => [h('section', {class: 'card'}, h('b', {}, FM('Answer: ' + x.a)), stepList(x.steps), checked(x))];
 const checked = x => h('p', {class: 'small muted'}, h('span', {class: 'tag'}, 'checked'), ' This question and answer were re-solved by a computer algebra system.');
 function feedback(it) {
   const x = it.x, good = it.ok;
   const chosen = it.pick != null ? it.opts[it.pick] : null;
   return h('section', {class: 'card fb ' + (good ? 'good' : 'bad')}, h('b', {}, good ? 'Correct' : 'Not quite'),
     !good && chosen && chosen.why && h('p', {}, `That choice comes from this mistake: ${chosen.why}.`),
-    !good && h('p', {class: 'right-text'}, 'Answer: ' + x.a),
+    !good && h('p', {class: 'right-text'}, FM('Answer: ' + x.a)),
     h('p', {class: 'muted small'}, 'Steps'), stepList(x.steps), checked(x));
 }
 function choose(k) {
@@ -216,7 +216,7 @@ function results() {
   return h('div', {class: 'stack'}, h('h1', {}, run.title),
     h('section', {class: 'card center'}, h('p', {class: 'big'}, `${right} / ${n}`), h('p', {class: 'muted'}, `${pct}%` + (pct === 100 ? ' \u2014 perfect' : pct >= 90 ? ' \u2014 A range' : ' \u2014 keep going'))),
     wrong.length ? h('h2', {}, 'Review what you missed') : h('p', {}, 'No misses.'),
-    ...wrong.map(it => h('section', {class: 'card'}, h('b', {}, (promptOf(it.x) ? promptOf(it.x) + ' ' : '') + it.x.q), h('p', {class: 'right-text'}, 'Answer: ' + it.x.a),
+    ...wrong.map(it => h('section', {class: 'card'}, h('b', {}, (promptOf(it.x) ? promptOf(it.x) + ' ' : ''), FM(it.x.q)), h('p', {class: 'right-text'}, FM('Answer: ' + it.x.a)),
       it.pick != null && it.opts[it.pick] && it.opts[it.pick].why && h('p', {class: 'muted small'}, 'Your choice: ' + it.opts[it.pick].t + ' \u2014 ' + it.opts[it.pick].why),
       stepList(it.x.steps))),
     h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { run = null; render(); }}, 'Menu'),
@@ -293,7 +293,7 @@ function labBal() {
   const b = bal, e = b.eq, sol = solved(e);
   const el = h('div', {class: 'stack'}, back(), h('h1', {}, 'Balance and tiles'), h('p', {class: 'muted small'}, 'Get x alone. The app does each move to both sides.'),
     h('div', {class: 'seg compact'}, [[1, 'x + b = d'], [2, 'ax + b = d'], [3, 'Both sides']].map(([l, t]) => h('button', {'aria-pressed': String(b.level === l), onclick: () => { newBal(l); render(); }}, t))),
-    h('div', {class: 'eqn', id: 'eqn'}, eqText(e)),
+    h('div', {class: 'eqn', id: 'eqn'}, FM(eqText(e))),
     h('div', {class: 'pans'}, h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Left side'), tilesFor(e.L.x, e.L.c)), h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Right side'), tilesFor(e.R.x, e.R.c))));
   if (sol) {
     const chk = b.hist[0].eq; const val = v => chk.L.x.mul(v).add(chk.L.c);
@@ -310,7 +310,7 @@ function labBal() {
         h('button', {class: 'btn', onclick: () => { b.hint = hintText(); render(); }}, 'Hint')),
       b.hint && h('p', {class: 'right-text'}, b.hint));
   }
-  if (b.hist.length > 1) el.append(h('div', {class: 'hist'}, b.hist.slice(1).map(s => h('span', {}, `${s.note}: ${eqText(s.eq)}`))));
+  if (b.hist.length > 1) el.append(h('div', {class: 'hist'}, b.hist.slice(1).map(s => h('span', {}, FM(`${s.note}: ${eqText(s.eq)}`)))));
   return el;
 }
 
@@ -375,14 +375,14 @@ function labNl() {
   svg.append(hint);
   const el = h('div', {class: 'stack'}, back(), h('h1', {}, 'Number-line builder'),
     h('p', {class: 'muted'}, 'Solve it on paper, then graph the answer. Tap a number to place a dot: once for open, twice for closed, three times to remove. If it lands on the wrong number, nudge it with the arrows. Tap the lower area to shade a region.'),
-    h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Graph the solution of'), h('p', {class: 'qtext'}, x.q)),
+    h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Graph the solution of'), h('p', {class: 'qtext'}, FM(x.q))),
     h('div', {class: 'nlwrap'}, svg),
     nl.last != null && nl.pts[nl.last] && h('div', {class: 'row gap', id: 'nudge'}, h('button', {class: 'btn', 'aria-label': 'Move dot left', onclick: () => nudge(-1)}, '\u25c0'),
       h('span', {class: 'center small'}, `Dot at ${String(nl.last).replace('-', '\u2212')} (${nl.pts[nl.last]})`), h('button', {class: 'btn', 'aria-label': 'Move dot right', onclick: () => nudge(1)}, '\u25b6')),
     h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { nl.pts = {}; nl.shade = {}; nl.res = null; render(); }}, 'Clear'), h('button', {class: 'btn primary', id: 'nlcheck', onclick: () => { checkNl(); render(); }}, 'Check')));
   if (nl.res) {
     el.append(h('section', {class: 'card fb ' + (nl.res.ok ? 'good' : 'bad')}, h('b', {}, nl.res.ok ? 'Correct' : 'Not yet'), nl.res.msg && h('p', {}, nl.res.msg),
-      nl.res.ok && h('p', {}, 'Answer: ' + x.a), nl.res.ok && stepList(x.steps),
+      nl.res.ok && h('p', {}, FM('Answer: ' + x.a)), nl.res.ok && stepList(x.steps),
       h('button', {class: 'btn primary', onclick: () => { newNl(); render(); }}, nl.res.ok ? 'Next problem' : 'Skip this one')));
   }
   return el;
@@ -397,7 +397,7 @@ function vCards() {
     h('p', {class: 'muted'}, 'Your instructor suggests keeping all the concepts together to review before each test. Missed cards come back sooner.'), h('button', {class: 'btn primary', onclick: () => { csess = null; render(); }}, 'Check again')));
   const c = s.queue[0];
   const card = h('button', {class: 'flash', onclick: () => { s.flipped = !s.flipped; render(); }, 'aria-label': 'Flip card'},
-    h('span', {class: 'tag'}, c.sec), s.flipped ? h('span', {class: 'stack'}, h('span', {}, c.b), h('span', {class: 'muted'}, 'Example: ' + c.ex)) : h('span', {class: 'flash-text'}, c.t), h('span', {class: 'muted small'}, s.flipped ? 'Tap to see the title' : 'Tap to flip'));
+    h('span', {class: 'tag'}, c.sec), s.flipped ? h('span', {class: 'stack'}, h('span', {}, FM(c.b)), h('span', {class: 'muted'}, FM('Example: ' + c.ex))) : h('span', {class: 'flash-text'}, c.t), h('span', {class: 'muted small'}, s.flipped ? 'Tap to see the title' : 'Tap to flip'));
   const out = h('div', {class: 'stack'}, h('button', {class: 'linkbtn', onclick: () => go('learn')}, '\u2190 Learn'), h('h1', {}, 'Concepts'), h('p', {class: 'muted small'}, `${s.done} of ${s.total} done`), card);
   if (s.flipped) {
     out.append(c.pg ? h('p', {class: 'source'}, h('span', {class: 'tag'}, 'Book p. ' + c.pg), ' ' + D.book[c.sec].name.split(' (')[0]) : h('p', {class: 'source'}, h('span', {class: 'tag'}, c.sec)),
@@ -470,6 +470,45 @@ function vPlan() {
   return out;
 }
 
+// ---------- stacked fractions: turns 12\u00b7x/3 or (P \u2212 2L)/2 into numerator-over-denominator ----------
+function mathFmt(input) {
+  const s = String(input), out = [], alnum = /[A-Za-z0-9.\u00b7]/;
+  const okNum = t => /^[0-9.]+(?:\u00b7[A-Za-z0-9]+)?[A-Za-z]?$/.test(t) || /^[A-Za-z]$/.test(t), okDen = t => /^[0-9.]+$/.test(t) || /^[A-Za-z]$/.test(t);
+  const frac = (n, d) => h('span', {class: 'frac'}, h('span', {class: 'num'}, n), h('span', {class: 'den'}, d));
+  let buf = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\u00bd') { if (buf) out.push(buf); buf = ''; out.push(frac('1', '2')); continue; }
+    if (ch !== '/') { buf += ch; continue; }
+    let ns, num;
+    if (buf.endsWith(')')) {
+      let d = 0, j = buf.length - 1;
+      for (; j >= 0; j--) { if (buf[j] === ')') d++; else if (buf[j] === '(') { d--; if (d === 0) break; } }
+      if (j < 0) { buf += ch; continue; }
+      ns = j; num = buf.slice(j + 1, -1);
+    } else {
+      let j = buf.length; while (j > 0 && alnum.test(buf[j - 1])) j--;
+      ns = j; num = buf.slice(j); if (!okNum(num)) { buf += ch; continue; }
+    }
+    let de, den;
+    if (s[i + 1] === '(') {
+      let d = 0, j = i + 1;
+      for (; j < s.length; j++) { if (s[j] === '(') d++; else if (s[j] === ')') { d--; if (d === 0) break; } }
+      if (j >= s.length) { buf += ch; continue; }
+      den = s.slice(i + 2, j); de = j;
+    } else {
+      let j = i + 1; while (j < s.length && /[A-Za-z0-9.]/.test(s[j])) j++;
+      den = s.slice(i + 1, j); if (!okDen(den)) { buf += ch; continue; }
+      de = j - 1;
+    }
+    if (buf.slice(0, ns)) out.push(buf.slice(0, ns));
+    out.push(frac(num, den)); buf = ''; i = de;
+  }
+  if (buf) out.push(buf);
+  return out;
+}
+window.mathFmt = mathFmt;
+
 // ---------- LESSON PICTURES ----------
 const SVGNS = 'http://www.w3.org/2000/svg';
 const sv = (n, a = {}, ...k) => { const e = document.createElementNS(SVGNS, n); for (const [x, v] of Object.entries(a)) e.setAttribute(x, v); k.forEach(c => e.append(c)); return e; };
@@ -504,7 +543,7 @@ function balDemo(b) {
   let k = 0;
   function draw() {
     const e = states[k];
-    box.replaceChildren(h('div', {class: 'eqn'}, eqText(e)), h('div', {class: 'pans'}, h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Left side'), tilesFor(e.L.x, e.L.c)), h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Right side'), tilesFor(e.R.x, e.R.c))));
+    box.replaceChildren(h('div', {class: 'eqn'}, FM(eqText(e))), h('div', {class: 'pans'}, h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Left side'), tilesFor(e.L.x, e.L.c)), h('div', {class: 'pan'}, h('b', {class: 'small muted'}, 'Right side'), tilesFor(e.R.x, e.R.c))));
     if (k > 0) box.append(h('p', {class: 'muted'}, 'You just did: ' + notes[k] + '.'));
     if (k < b.ops.length) box.append(h('button', {class: 'btn primary', id: 'bdemo', onclick: () => { k++; draw(); }}, 'Next move: ' + notes[k + 1]));
     else box.append(h('section', {class: 'card fb good'}, h('b', {}, 'x = ' + solved(e))));

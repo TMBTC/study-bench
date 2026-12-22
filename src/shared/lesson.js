@@ -14,6 +14,7 @@ function openLesson(id) {
 const nextLesson = () => LES().find(l => !lessonDone(l.id)) || null;
 const citeOf = (l, b) => b.pg ? (l.ch ? `Ch ${l.ch}, p. ${b.pg}` : `Book p. ${b.pg}`) : '';
 const paras = p => [].concat(p || []);
+const FM = s => (window.mathFmt ? window.mathFmt(s) : s);   // classes with fractions set window.mathFmt (stacked fractions)
 
 function vLearn() { return les ? vLesson() : vLearnList(); }
 function lessonCard(l) {
@@ -59,45 +60,50 @@ function step(d) {
 function blockNode(l, b, i) {
   const cite = citeOf(l, b), src = cite ? h('p', {class: 'source'}, h('span', {class: 'tag'}, cite)) : null;
   switch (b.t) {
-    case 'text': return h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), ...paras(b.p).map(p => h('p', {class: 'ltext'}, p)), src);
-    case 'rule': return h('div', {class: 'stack'}, h('section', {class: 'rule'}, h('b', {}, b.h || 'Key idea'), ...paras(b.p).map(p => h('p', {class: 'ltext'}, p))), src);
-    case 'visual': { const d = (window.DIAGRAMS || {})[b.kind]; return h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), d ? d(b) : h('p', {class: 'muted'}, '(picture unavailable)'), b.cap && h('p', {class: 'muted'}, b.cap), src); }
+    case 'text': return h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), ...paras(b.p).map(p => h('p', {class: 'ltext'}, FM(p))), src);
+    case 'rule': return h('div', {class: 'stack'}, h('section', {class: 'rule'}, h('b', {}, b.h || 'Key idea'), ...paras(b.p).map(p => h('p', {class: 'ltext'}, FM(p)))), src);
+    case 'visual': { const d = (window.DIAGRAMS || {})[b.kind]; return h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), d ? d(b) : h('p', {class: 'muted'}, '(picture unavailable)'), b.cap && h('p', {class: 'muted'}, FM(b.cap)), src); }
     case 'example': return exampleNode(b, i);
     case 'try': return tryNode(b, i);
-    case 'mistakes': return h('div', {class: 'stack'}, h('h2', {}, b.h || 'Common mistakes'), ...b.items.map(([m, f]) => h('section', {class: 'card'}, h('p', {}, h('b', {class: 'bad-text'}, '\u2717 '), m), h('p', {}, h('b', {class: 'ok-text'}, '\u2713 '), f))), src);
+    case 'mistakes': return h('div', {class: 'stack'}, h('h2', {}, b.h || 'Common mistakes'), ...b.items.map(([m, f]) => h('section', {class: 'card'}, h('p', {}, h('b', {class: 'bad-text'}, '\u2717 '), FM(m)), h('p', {}, h('b', {class: 'ok-text'}, '\u2713 '), FM(f)))), src);
     case 'recap': return recapNode(l, b);
   }
   return h('p', {}, '');
 }
 function stepList(steps, upto) {
   const ol = h('ol', {class: 'steps lsteps'});
-  steps.slice(0, upto == null ? steps.length : upto).forEach((s, j) => { const [a, w] = Array.isArray(s) ? s : [s, '']; ol.append(h('li', {}, h('b', {}, a), w ? h('span', {class: 'why'}, w) : null)); });
+  steps.slice(0, upto == null ? steps.length : upto).forEach(st => {
+    const [a, w, eq] = Array.isArray(st) ? st : [st, '', ''];
+    const kind = /^Goal/.test(a) ? 'goal' : /^(Check|Test)/.test(a) ? 'chk' : '';
+    ol.append(h('li', {class: kind}, h('span', {class: 'act'}, FM(a)), eq ? h('div', {class: 'eqbox'}, FM(eq)) : null,
+      w ? h('div', {class: 'whyrow'}, h('span', {class: 'whytag'}, 'why'), h('span', {}, w)) : null));
+  });
   return ol;
 }
 function exampleNode(b, i) {
   const k = les.shown[i] == null ? 1 : les.shown[i], n = b.steps.length;
-  const box = h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), h('section', {class: 'card'}, h('p', {class: 'muted small'}, b.lead || 'Worked example'), h('p', {class: 'qtext'}, b.q)), stepList(b.steps, k));
+  const box = h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), h('section', {class: 'card'}, h('p', {class: 'muted small'}, b.lead || 'Worked example'), h('p', {class: 'qtext'}, FM(b.q))), stepList(b.steps, k));
   if (k < n) box.append(h('div', {class: 'row gap'}, h('button', {class: 'btn primary', id: 'estep', onclick: () => { les.shown[i] = k + 1; render(); }}, 'Next step'), h('button', {class: 'btn', onclick: () => { les.shown[i] = n; render(); }}, 'Show all')));
-  else box.append(h('section', {class: 'card fb good'}, h('b', {}, 'Answer: ' + b.ans)));
+  else box.append(h('section', {class: 'card fb good'}, h('b', {}, FM('Answer: ' + b.ans))));
   return box;
 }
 function tryNode(b, i) {
   let t = les.tries[i];
   if (!t) t = les.tries[i] = {opts: shuffle([{t: b.a, ok: true}, ...b.d.map(d => ({t: d.t, why: d.why}))]), pick: null, ok: false, n: 0};
-  const el = h('div', {class: 'stack'}, h('span', {class: 'tag'}, 'Check yourself'), b.lead && h('p', {class: 'muted'}, b.lead), h('p', {class: 'qtext'}, b.q),
+  const el = h('div', {class: 'stack'}, h('span', {class: 'tag'}, 'Check yourself'), b.lead && h('p', {class: 'muted'}, b.lead), h('p', {class: 'qtext'}, FM(b.q)),
     h('div', {class: 'opts'}, t.opts.map((o, k) => {
       let cls = 'opt';
       if (t.pick === k) cls += o.ok ? ' right' : ' wrong'; else if (t.n >= 2 && !t.ok && o.ok) cls += ' right';
-      return h('button', {class: cls, disabled: t.pick != null || t.ok ? '' : null, onclick: () => { t.pick = k; t.n++; t.ok = !!o.ok; render(); }}, o.t);
+      return h('button', {class: cls, disabled: t.pick != null || t.ok ? '' : null, onclick: () => { t.pick = k; t.n++; t.ok = !!o.ok; render(); }}, FM(o.t));
     })));
   if (t.pick != null) {
     const o = t.opts[t.pick];
-    if (t.ok) el.append(h('section', {class: 'card fb good'}, h('b', {}, 'Correct'), b.why && h('p', {}, b.why), b.steps && h('details', {}, h('summary', {}, 'See the steps'), stepList(b.steps))));
+    if (t.ok) el.append(h('section', {class: 'card fb good'}, h('b', {}, 'Correct'), b.why && h('p', {}, FM(b.why)), b.steps && h('details', {}, h('summary', {}, 'See the steps'), stepList(b.steps))));
     else {
       const rev = t.n >= 2;
       el.append(h('section', {class: 'card fb bad'}, h('b', {}, 'Not quite'), o.why && h('p', {}, `That choice comes from this mistake: ${o.why}.`),
-        rev ? h('p', {class: 'right-text'}, 'Answer: ' + b.a) : h('p', {class: 'muted'}, 'Look again at the worked examples, then try once more.'),
-        rev && b.why && h('p', {}, b.why), rev && b.steps && stepList(b.steps),
+        rev ? h('p', {class: 'right-text'}, FM('Answer: ' + b.a)) : h('p', {class: 'muted'}, 'Look again at the worked examples, then try once more.'),
+        rev && b.why && h('p', {}, FM(b.why)), rev && b.steps && stepList(b.steps),
         !rev && h('button', {class: 'btn', onclick: () => { t.pick = null; render(); }}, 'Try again')));
     }
   }
@@ -105,7 +111,7 @@ function tryNode(b, i) {
 }
 function recapNode(l, b) {
   const done = lessonDone(l.id), nx = LES().find(x => !lessonDone(x.id) && x.id !== l.id);
-  const el = h('div', {class: 'stack'}, h('h2', {}, b.h || 'Recap'), h('ul', {class: 'recap'}, b.items.map(x => h('li', {class: 'ltext'}, x))));
+  const el = h('div', {class: 'stack'}, h('h2', {}, b.h || 'Recap'), h('ul', {class: 'recap'}, b.items.map(x => h('li', {class: 'ltext'}, FM(x)))));
   if (!done) el.append(h('button', {class: 'btn primary', id: 'lfinish', onclick: () => { S.lessons[l.id] = {done: true, at: today(), i: l.blocks.length - 1}; save(); render(); }}, 'I finished this lesson'));
   else {
     el.append(h('section', {class: 'card fb good'}, h('b', {}, 'Lesson complete'), h('p', {}, 'Now practice it while it is fresh. Practice is where it sticks.')),
