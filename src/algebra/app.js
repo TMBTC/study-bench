@@ -72,6 +72,8 @@ const secStats = sec => {
   const it = ITEMS.filter(x => x.sec === sec); const done = it.filter(x => S.q[x.id] && S.q[x.id].last === 1).length;
   return {n: it.length, done, pct: it.length ? Math.round(100 * done / it.length) : 0};
 };
+const learnedSec = sec => { const l = LES().find(x => x.sec === sec); return !l || lessonDone(l.id); };   // no lesson for it, or the lesson is finished
+const testSecs = n => D.bank.filter(s => TESTN(s.sec) === n);
 const testItems = n => ITEMS.filter(x => TESTN(x.sec) === n);
 const testPct = n => { const it = testItems(n); return it.length ? Math.round(100 * it.filter(x => S.q[x.id] && S.q[x.id].last === 1).length / it.length) : 0; };
 const overall = () => { const d = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 1).length; return Math.round(100 * d / ITEMS.length); };
@@ -104,7 +106,7 @@ function vHome() {
       })]),
     h('h2', {}, 'Jump in'),
     h('div', {class: 'grid2'},
-      ...LOADED.map(n => h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'test', test: n}})}, h('b', {}, `Test ${n} practice`), h('span', {}, '20 mixed, graded at the end'))),
+      ...LOADED.map(n => h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'test', test: n, all: testSecs(n).every(x => !learnedSec(x.sec))}})}, h('b', {}, `Test ${n} practice`), h('span', {}, '20 mixed, only what you have learned'))),
       h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'misses'}})}, h('b', {}, 'Review misses'), h('span', {}, missed + ' to fix')),
       h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Balance, number line, slope, lines')),
       h('button', {class: 'tile', onclick: () => go('teach')}, h('b', {}, 'Teach it'), h('span', {}, 'Explain it to a friend'))),
@@ -135,14 +137,16 @@ function menu() {
     h('p', {class: 'muted'}, 'Real tests may not give answer choices, so once a topic feels familiar, also practice with Type answer or Paper first.'),
     h('div', {class: 'seg'}, modes.map(([k, l]) => h('button', {'aria-pressed': String(S.mode === k), onclick: () => { S.mode = k; save(); render(); }}, l))),
     h('p', {class: 'muted small'}, S.mode === 'choices' ? 'Pick from four answers. Wrong choices name the mistake that leads to them.' : S.mode === 'type' ? 'Type the number. Fractions like 3/2 and decimals both work. Items whose answer is not a single number still use choices.' : 'Work it out on paper, then reveal the answer and steps and mark yourself.'),
-    ...LOADED.map(n => h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'test', test: n})}, h('b', {}, `Test ${n} practice test`), h('span', {}, '20 mixed problems \u00b7 choices \u00b7 graded at the end'))),
+    ...LOADED.flatMap(n => { const secs = testSecs(n), got = secs.filter(x => learnedSec(x.sec)).length;
+      return [h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'test', test: n, all: got === 0})}, h('b', {}, `Test ${n} practice test`), h('span', {}, got === 0 ? 'No lessons finished yet, so this uses every section' : `20 mixed problems from the ${got} of ${secs.length} sections you have learned \u00b7 graded at the end`)),
+        got > 0 && got < secs.length && h('button', {class: 'linkbtn', onclick: () => startRunGo({mode: 'test', test: n, all: true})}, `Include the sections I have not learned yet (all ${secs.length})`)]; }),
     h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, 'Problems you got wrong last time')),
     ...D.bank.map(s => h('button', {class: 'tile wide', onclick: () => lessonGate(s.sec, () => go('quiz', {run: {sec: s.sec}}))}, h('b', {}, `${s.sec} ${s.title}`), h('span', {}, `${secStats(s.sec).done} of ${s.items.length} mastered \u00b7 ` + ((LES().find(l => l.sec === s.sec) && !lessonDone(LES().find(l => l.sec === s.sec).id)) ? 'lesson not taken yet' : 'lesson done')))));
 }
 function startRunGo(o) { startRun(o); render(); }
 function startRun(o) {
   let pool, n = 10, test = false, title;
-  if (o.mode === 'test') { const tn = o.test || 1; pool = testItems(tn); n = 20; test = true; title = `Test ${tn} practice test`; }
+  if (o.mode === 'test') { const tn = o.test || 1; pool = testItems(tn).filter(x => o.all || learnedSec(x.sec)); n = 20; test = true; title = `Test ${tn} practice test`; }
   else if (o.mode === 'misses') { pool = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 0); title = 'Review misses'; }
   else { pool = ITEMS.filter(x => x.sec === o.sec); title = `${o.sec} ${TITLES[o.sec]}`; }
   pool = shuffle(pool).slice(0, n);
@@ -233,13 +237,17 @@ function vLabs() {
   if (lab === 'bal') return labBal();
   if (lab === 'nl') return labNl();
   if (lab === 'sp') return h('div', {class: 'stack'}, back(), h('h1', {}, 'Slope explorer'), h('p', {class: 'muted'}, 'Tap two points. The picture shows the rise, the run, and the slope.'), slopePlay({challenge: true}));
+  if (lab === 'sy') return h('div', {class: 'stack'}, back(), h('h1', {}, 'Systems lab'), h('p', {class: 'muted'}, 'Two lines make a system. Build both lines and see where they cross.'), sysPlay({challenge: true}));
+  if (lab === 'iq') return h('div', {class: 'stack'}, back(), h('h1', {}, 'Inequality lab'), h('p', {class: 'muted'}, 'Change the line and the symbol. Tap points to find out which side is the solution.'), ineqPlay());
   if (lab === 'mb') return h('div', {class: 'stack'}, back(), h('h1', {}, 'Line builder'), h('p', {class: 'muted'}, 'Change the rise, the run and the y-intercept. Watch the equation change with the line.'), mbPlay({challenge: true}));
   const tile = (id, t, d) => h('button', {class: 'tile wide', onclick: () => { lab = id; render(); }}, h('b', {}, t), h('span', {}, d));
   return h('div', {class: 'stack'}, h('h1', {}, 'Labs'), h('p', {class: 'muted'}, 'Learn by doing. Try a move, see what it does, undo it, try another.'),
     tile('bal', 'Balance and tiles', 'Do the same thing to both sides until x is alone'),
     tile('nl', 'Number-line builder', 'Graph inequality answers: place dots, then shade'),
     tile('sp', 'Slope explorer', 'Tap two points and see rise over run'),
-    tile('mb', 'Line builder', 'Match a hidden line by setting slope and intercept'));
+    tile('mb', 'Line builder', 'Match a hidden line by setting slope and intercept'),
+    tile('sy', 'Systems lab', 'Build two lines and find where they cross'),
+    tile('iq', 'Inequality lab', 'Shade a region and test points'));
 }
 const back = () => h('button', {class: 'linkbtn', onclick: () => { lab = null; render(); }}, '\u2190 All labs');
 
@@ -674,11 +682,72 @@ function mbPlay(o = {}) {
   draw(); return box;
 }
 
+// Systems lab: tap two points for line 1, two more for line 2, and see where they cross (or why they do not).
+function sysPlay(o = {}) {
+  const lo = -6, hi = 6, PAD = 22, W = 320, S = (W - 2 * PAD) / (hi - lo), box = h('div', {class: 'stack'}), P = [];
+  let target = o.challenge ? newTarget() : null, msg = '';
+  function newTarget() { const x = Math.floor(Math.random() * 9) - 4, y = Math.floor(Math.random() * 9) - 4; return {x, y}; }
+  const stdOf = (p, q) => { let A = q.y - p.y, B = p.x - q.x, C = A * p.x + B * p.y; const g = gcdJ(gcdJ(A, B), C) || 1; A /= g; B /= g; C /= g; if (A < 0 || (A === 0 && B < 0)) { A = -A; B = -B; C = -C; } return {A, B, C}; };
+  const eqTxt = e => { let s = ''; if (e.A) s += (e.A === 1 ? '' : e.A === -1 ? MIN_ : mn(e.A)) + 'x'; if (e.B) s += (s ? (e.B > 0 ? ' + ' : ' ' + MIN_ + ' ') : (e.B < 0 ? MIN_ : '')) + (Math.abs(e.B) === 1 ? '' : Math.abs(e.B)) + 'y'; return s + ' = ' + mn(e.C); };
+  const lineOf = e => e.B === 0 ? {x: e.C / e.A} : {m: -e.A / e.B, b: e.C / e.B};
+  function draw() {
+    const e1 = P.length >= 2 && (P[0].x !== P[1].x || P[0].y !== P[1].y) ? stdOf(P[0], P[1]) : null, e2 = P.length >= 4 && (P[2].x !== P[3].x || P[2].y !== P[3].y) ? stdOf(P[2], P[3]) : null;
+    const lines = []; if (e1) lines.push(Object.assign(lineOf(e1), {color: '#0a6c8f'})); if (e2) lines.push(Object.assign(lineOf(e2), {color: '#b3362d'}));
+    let hit = null, read = null;
+    if (e1 && e2) {
+      const det = e1.A * e2.B - e2.A * e1.B;
+      if (det !== 0) { const xn = e1.C * e2.B - e2.C * e1.B, yn = e1.A * e2.C - e2.A * e1.C; hit = {x: xn / det, y: yn / det, xt: fracTxt(xn, det), yt: fracTxt(yn, det)}; read = `They cross at (${hit.xt}, ${hit.yt}). That pair is the solution of the system.`; }
+      else read = (e1.A === e2.A && e1.B === e2.B && e1.C === e2.C) ? 'Same line: every point on it is a solution (infinitely many solutions).' : 'Parallel lines: they never cross, so there is no solution.';
+    }
+    const svg = planeSvg({lo, hi, lines, pts: [...P.map((p, i) => ({x: p.x, y: p.y, color: i < 2 ? '#0a6c8f' : '#b3362d'})), ...(hit && Math.abs(hit.x) <= 6 && Math.abs(hit.y) <= 6 ? [{x: hit.x, y: hit.y, color: '#1d8a4c', label: `(${hit.xt}, ${hit.yt})`.replace(/[{}]/g, ''), dx: hit.x > 2 ? -9 : 9, dy: -12}] : [])], label: 'Two lines and where they cross'});
+    for (let i = lo; i <= hi; i++) for (let j = lo; j <= hi; j++) {
+      const t = sv('rect', {x: PAD + (i - lo) * S - S / 2, y: PAD + (hi - j) * S - S / 2, width: S, height: S, fill: 'transparent', 'data-pt': i + ',' + j, style: 'cursor:pointer'});
+      t.addEventListener('click', () => { if (P.length >= 4) P.length = 0; P.push({x: i, y: j}); msg = ''; draw(); }); svg.append(t);
+    }
+    const step = P.length < 2 ? 'Tap two points for line 1 (blue).' : P.length < 4 ? 'Now tap two points for line 2 (red).' : '';
+    box.replaceChildren(...[o.challenge && h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Challenge'), h('p', {class: 'qtext'}, `Make two lines that cross at (${mn(target.x)}, ${mn(target.y)}).`)),
+      planeBox(svg), step && h('p', {class: 'muted'}, step),
+      (e1 || e2) && h('div', {class: 'eqbox', id: 'syseq'}, [e1 && 'Line 1:  ' + eqTxt(e1), e2 && 'Line 2:  ' + eqTxt(e2)].filter(Boolean).join('\n')),
+      read && h('p', {id: 'sysread'}, read),
+      o.challenge && e1 && e2 && h('button', {class: 'btn primary', id: 'syschk', onclick: () => { msg = hit && hit.x === target.x && hit.y === target.y ? 'ok' : 'no'; draw(); }}, 'Check'),
+      msg === 'ok' && h('section', {class: 'card fb good'}, h('b', {}, 'They cross exactly there.'), h('p', {}, 'Both equations are true at that point, so it is the solution of the system.')),
+      msg === 'no' && h('section', {class: 'card fb bad'}, h('b', {}, 'Not at that point.'), h('p', {}, 'Both lines must pass through the target point. Tap points that are on the same line as the target.')),
+      h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { P.length = 0; msg = ''; draw(); }}, 'Clear'), o.challenge && h('button', {class: 'btn', id: 'sysnew', onclick: () => { target = newTarget(); P.length = 0; msg = ''; draw(); }}, 'New target'))].filter(Boolean));
+  }
+  draw(); return box;
+}
+
+// Inequality lab: set the boundary line and the symbol, then tap points to test whether they are solutions.
+function ineqPlay(o = {}) {
+  const lo = -6, hi = 6, PAD = 22, W = 320, S = (W - 2 * PAD) / (hi - lo), box = h('div', {class: 'stack'}), tested = [];
+  let st = {rise: o.rise != null ? o.rise : 1, run: o.run || 1, b: o.b != null ? o.b : 0, op: o.op || '<'};
+  const stepper = (label, key, a, z) => h('div', {class: 'lstep'}, h('span', {class: 'small muted'}, label), h('button', {class: 'btn', 'aria-label': label + ' down', onclick: () => { if (st[key] > a) { st[key]--; tested.length = 0; draw(); } }}, '\u2212'), h('b', {class: 'stepval'}, mn(st[key])), h('button', {class: 'btn', 'aria-label': label + ' up', onclick: () => { if (st[key] < z) { st[key]++; tested.length = 0; draw(); } }}, '+'));
+  const holdsAt = (x, y) => { const v = y - (st.rise / st.run * x + st.b), e = 1e-9; return st.op === '<' ? v < -e : st.op === '\u2264' ? v <= e : st.op === '>' ? v > e : v >= -e; };
+  function draw() {
+    const m = st.rise / st.run, solid = st.op === '\u2264' || st.op === '\u2265', above = st.op === '>' || st.op === '\u2265';
+    const svg = planeSvg({lo, hi, shade: [{m, b: st.b, above}], lines: [{m, b: st.b, dash: !solid}], pts: tested.map(p => ({x: p.x, y: p.y, color: holdsAt(p.x, p.y) ? '#1d8a4c' : '#b3362d', label: holdsAt(p.x, p.y) ? '\u2713' : '\u2717', dx: 8, dy: -8})), label: 'Boundary line and shaded region'});
+    for (let i = lo; i <= hi; i++) for (let j = lo; j <= hi; j++) {
+      const t = sv('rect', {x: PAD + (i - lo) * S - S / 2, y: PAD + (hi - j) * S - S / 2, width: S, height: S, fill: 'transparent', 'data-pt': i + ',' + j, style: 'cursor:pointer'});
+      t.addEventListener('click', () => { tested.push({x: i, y: j}); if (tested.length > 6) tested.shift(); draw(); }); svg.append(t);
+    }
+    const last = tested[tested.length - 1];
+    box.replaceChildren(h('div', {class: 'eqbox', id: 'iqeq'}, FM(lineEqText(st.rise, st.run, st.b).replace('y = ', 'y ' + st.op + ' '))),
+      h('div', {class: 'seg', id: 'iqops'}, ['<', '\u2264', '>', '\u2265'].map(op => h('button', {'aria-pressed': String(st.op === op), onclick: () => { st.op = op; tested.length = 0; draw(); }}, op))),
+      planeBox(svg),
+      h('p', {class: 'muted', id: 'iqread'}, last ? `(${mn(last.x)}, ${mn(last.y)}) ${holdsAt(last.x, last.y) ? 'IS' : 'is NOT'} a solution.` : 'Tap any point to test it. Green means it is a solution; red means it is not.'),
+      h('p', {class: 'muted small'}, `${solid ? 'Solid' : 'Dashed'} boundary (${solid ? 'points on the line count' : 'points on the line do not count'}). Shaded ${above ? 'above' : 'below'} the line.`),
+      h('div', {class: 'steppers'}, stepper('rise', 'rise', -6, 6), stepper('run', 'run', 1, 6), stepper('y-intercept b', 'b', -6, 6)));
+  }
+  draw(); return box;
+}
+
 window.DIAGRAMS = {
   balance: balDemo,
   plane: b => planeBox(planeSvg(b)),
   slopeplay: b => slopePlay(b),
   mbplay: b => mbPlay(b),
+  sysplay: b => sysPlay(b),
+  ineqplay: b => ineqPlay(b),
   numberline: b => lineSvg(b.iv, Object.assign(ivRange(b.iv), {label: b.cap || 'Number line'})),
   abs: b => {
     const a = b.a, iv = b.kind2 === 'lt' ? [{lo: String(-a), hi: String(a), lc: false, hc: false}] : [{lo: null, hi: String(-a), lc: false, hc: false}, {lo: String(a), hi: null, lc: false, hc: false}];

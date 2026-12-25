@@ -5,7 +5,7 @@ import json, os, sys, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, '/tmp/claude-0/s/530239972382/scratchpad')
 from core import fm
 from core2 import *
-import gen2, verify2
+import gen2, gen3, verify2
 from qcheck import found
 
 random.seed(7331)
@@ -13,7 +13,7 @@ import glob
 USED = set(it['q'] for fn in glob.glob(os.path.join(HERE, 'bank2_*.json')) for sec in json.load(open(fn, encoding='utf-8')) for it in sec['items'])
 def pick(maker, pred=lambda it: True, tries=3000):
     for _ in range(tries):
-        gen2.SEEN.clear()
+        gen2.SEEN.clear(); gen3.SEEN.clear()
         try: it = maker()
         except AssertionError: continue
         if it and pred(it) and it['q'] not in USED:
@@ -151,6 +151,104 @@ L.append(dict(id='a-11.5', sec='11.5', group=GROUP, tag='11.5', title='Point-slo
            ('Not distributing the slope: 2(x \u2212 3) is 2x \u2212 6, not 2x \u2212 3.', 'Multiply the slope by both terms in the parentheses.')),
   recap('Point-slope formula: y \u2212 y\u2081 = m(x \u2212 x\u2081). Subtract the coordinates of the point.', 'Two points: slope first, then plug in either point.', 'Parallel: same slope. Perpendicular: negative reciprocal.', 'Slope-intercept, point-slope and standard form are the same line in different forms.')]))
 
+
+L11 = list(L)
+
+# ===================================================================== 12.1
+g1 = pick(gen3.mk_121_pair); g2 = pick(gen3.mk_121_graph); g3 = pick(gen3.mk_121_count, lambda it: it['a'] == 'No solution'); g4 = pick(gen3.mk_121_count, lambda it: it['a'] == 'Infinitely many solutions'); g5 = pick(gen3.mk_121_count, lambda it: it['a'] == 'Exactly one solution')
+h1 = pick(gen3.mk_121_pair); h2 = pick(gen3.mk_121_graph); h3 = pick(gen3.mk_121_count)
+L.append(dict(id='a-12.1', sec='12.1', group=GROUP, tag='12.1', title='Systems of equations: graphing', mins=14,
+  goal='Say what a solution of a system is, find it where two lines cross, and tell one, none and infinitely many solutions apart.', book='12.1 Solving Systems of Equations by the Graphing Method, p. 766',
+  blocks=[
+  text('Two equations at the same time', 'A system of equations is two (or more) equations that use the same variables. Here we work with two linear equations in x and y, like x + y = 5 and x \u2212 y = 1.', 'A solution of the system is an ordered pair that makes BOTH equations true at once. One equation alone has infinitely many solutions (a whole line). Two equations together usually leave just one.', pg=cite(766, 'A solution to a system of linear equations is an ordered pair that is a solution to both individual linear equations')),
+  visual('plane', 'Each equation is a line. Every point on a line is a solution of that equation. The point where the lines cross is on BOTH lines, so it is the solution of the system. Here, (2, 3) is the solution of y = x + 1 and y = \u2212x + 5.', h='The solution is where the lines cross',
+         lines=[{'m': 1, 'b': 1, 'label': 'y = x + 1', 'lx': -4.5}, {'m': -1, 'b': 5, 'color': '#b3362d', 'label': 'y = \u2212x + 5', 'lx': -0.2}], pts=[{'x': 2, 'y': 3, 'label': '(2, 3)', 'dx': 9, 'dy': -9, 'color': '#1d8a4c'}]),
+  {'t': 'visual', 'kind': 'sysplay', 'h': 'Try it yourself', 'cap': 'Tap two points for line 1, then two points for line 2. The picture shows the equation of each line and where they cross. Try making the lines parallel.'},
+  exb(g1, h='Example 1: is this pair a solution?', lead='A pair must work in BOTH equations.'), exb(g2, h='Example 2: solve by graphing', lead='Graph both lines and read where they cross.'),
+  rule('Three possible outcomes', 'Two lines in a plane can cross once (one solution), never cross because they are parallel (no solution), or lie on top of each other (infinitely many solutions).', 'A system with no solution is called inconsistent. If both equations describe the same line, the equations are called dependent, and every point on the line is a solution.', pg=cite(767, 'If a system of linear equations has no solution, it is said to be inconsistent')),
+  visual('plane', 'Parallel lines have the same slope and different y-intercepts. They never meet, so the system has no solution.', lines=[{'m': 2, 'b': 1, 'label': 'y = 2x + 1', 'lx': -2.5}, {'m': 2, 'b': -2, 'color': '#b3362d', 'label': 'y = 2x \u2212 2', 'lx': 3.3}]),
+  exb(g3, h='Example 3: no solution'), exb(g4, h='Example 4: infinitely many solutions'), exb(g5, h='Example 5: exactly one solution'),
+  tryb(h1, 'Substitute the pair into both equations. It has to make both true.'), tryb(h2, 'Both lines cross the y-axis at their intercepts. Use the slopes to find the crossing point.'), tryb(h3, 'Compare the slopes and the y-intercepts.'),
+  mistakes(('Checking a pair in only one equation.', 'A solution of a system must work in both equations.'),
+           ('Giving only the x value of the crossing point.', 'The solution is an ordered pair: both x and y.'),
+           ('Thinking two lines can cross twice.', 'Two different lines cross at most once.'),
+           ('Reading the graph carelessly.', 'Always check the pair you read in both original equations. A graph is only as accurate as your sketch.')),
+  recap('A solution of a system is an ordered pair that satisfies both equations.', 'Graphically it is the point where the lines cross.', 'Different slopes: one solution. Same slope, different intercepts: no solution (inconsistent). Same line: infinitely many (dependent equations).', 'Always check in both equations.')]))
+
+# ===================================================================== 12.2
+j1 = pick(gen3.mk_122); j2 = pick(gen3.mk_122, lambda it: it['q'].startswith('x =')); j3 = pick(gen3.mk_122); j4 = pick(gen3.mk_122_special, lambda it: it['a'] == 'No solution'); j5 = pick(gen3.mk_122_special, lambda it: it['a'] == 'Infinitely many solutions')
+k1 = pick(gen3.mk_122); k2 = pick(gen3.mk_122); k3 = pick(gen3.mk_122_special)
+L.append(dict(id='a-12.2', sec='12.2', group=GROUP, tag='12.2', title='Systems: substitution', mins=14,
+  goal='Solve a system by replacing one variable with an equal expression, and recognize the special cases.', book='12.2 Solving Systems of Equations by the Substitution Method, p. 777',
+  blocks=[
+  text('First, what is a solution of a system?', 'A system of equations is two equations with the same two variables. A solution is an ordered pair (x, y) that makes BOTH equations true at the same time. On a graph it is where the two lines cross. This lesson finds that pair with algebra instead of a picture.', pg=cite(766, 'A solution to a system of linear equations is an ordered pair that is a solution to both individual linear equations')),
+  text('Swap in an equal expression', 'Graphing is slow, and it is hard to read an answer like (3/7, 11/7) from a picture. Substitution gives exact answers with algebra alone.', 'The idea: if y equals some expression, then anywhere you see y you may write that expression instead. That removes one variable and leaves an equation you already know how to solve.', pg=cite(777, 'Solving Systems of Equations by the Substitution Method')),
+  rule('The five steps', '1) Isolate one variable in one of the equations. 2) Substitute that expression into the OTHER equation. 3) Solve the new equation, which has one variable. 4) Substitute the answer back to find the other variable. 5) Check the pair in both original equations.', 'Tip: look for a variable with coefficient 1 or \u22121. It is the easiest to isolate.', pg=cite(779, 'Isolate one of the variables from one equation')),
+  exb(j1, h='Example 1: one variable is already alone'), exb(j2, h='Example 2: x is alone'), exb(j3, h='Example 3: another one'),
+  rule('Special cases: when both variables disappear', 'If, after substituting, both variables cancel and you get a FALSE statement like 0 = 5, the lines are parallel: no solution. If you get a TRUE statement like 0 = 0, the equations describe the same line: infinitely many solutions.'),
+  exb(j4, h='Example 4: a false statement, no solution'), exb(j5, h='Example 5: a true statement, infinitely many solutions'),
+  tryb(k1, 'Replace the isolated variable in the other equation. Then solve and substitute back.'), tryb(k2, 'Do not stop after finding one variable. The answer is a pair.'), tryb(k3, 'If both variables cancel, the leftover statement decides.'),
+  mistakes(('Substituting into the same equation you took the expression from.', 'Substitute into the OTHER equation. Otherwise you just get a true statement like y = y.'),
+           ('Forgetting parentheses: 3(2x \u2212 1) is 6x \u2212 3, not 3\u00b72x \u2212 1.', 'Put the whole expression in parentheses, then distribute.'),
+           ('Stopping after finding one variable.', 'Substitute back to find the other, and write the pair.'),
+           ('Missing the special cases.', 'If the variables cancel, look at the statement: false means no solution, true means infinitely many.')),
+  recap('Isolate one variable, substitute into the other equation, solve, substitute back, check.', 'Use parentheses around the expression you substitute.', 'False statement (0 = 5): no solution. True statement (0 = 0): infinitely many solutions.', 'Check the pair in both original equations.')]))
+
+# ===================================================================== 12.3
+m1 = pick(gen3.mk_123, lambda it: not any(st[0].startswith('Multiply') for st in it['steps'])); m2 = pick(gen3.mk_123, lambda it: any(st[0].startswith('Multiply') and ' and ' not in st[0].split(' so ')[0] for st in it['steps'])); m3 = pick(gen3.mk_123, lambda it: any(st[0].startswith('Multiply') and ' and ' in st[0].split(' so ')[0] for st in it['steps']))
+m4 = pick(gen3.mk_123_special, lambda it: it['a'] == 'No solution'); m5 = pick(gen3.mk_123_special, lambda it: it['a'] == 'Infinitely many solutions')
+n1 = pick(gen3.mk_123); n2 = pick(gen3.mk_123); n3 = pick(gen3.mk_123_special)
+L.append(dict(id='a-12.3', sec='12.3', group=GROUP, tag='12.3', title='Systems: the addition method', mins=15,
+  goal='Eliminate a variable by adding the equations, multiplying first when needed.', book='12.3 Solving Systems of Equations by the Addition Method, p. 788',
+  blocks=[
+  text('Add the equations to cancel a variable', 'If one variable has opposite coefficients in the two equations (like 3y and \u22123y), adding the equations makes that variable disappear. This is the addition method, also called elimination.', 'It works because adding equal amounts to both sides of an equation keeps it true: the sum of the two equations is also true at the solution.', pg=cite(788, 'Addition Method')),
+  rule('The steps', '1) Write both equations in standard form Ax + By = C. 2) Clear fractions or decimals if there are any. 3) Multiply one or both equations by nonzero numbers so one variable has opposite coefficients. 4) Add the equations to eliminate that variable. 5) Solve for the other variable. 6) Substitute back to find the first variable. 7) Check in both original equations.', 'In step 3, multiply EVERY term of the equation, including the right side.', pg=cite(789, 'Multiply one or both equations by nonzero constants')),
+  exb(m1, h='Example 1: the coefficients are already opposites'), exb(m2, h='Example 2: multiply one equation'), exb(m3, h='Example 3: multiply both equations'),
+  rule('Special cases', 'If both variables cancel and you get a false statement like 0 = 5, there is no solution (parallel lines). If you get a true statement like 0 = 0, there are infinitely many solutions (the same line).'),
+  exb(m4, h='Example 4: no solution'), exb(m5, h='Example 5: infinitely many solutions'),
+  tryb(n1, 'Make one variable have opposite coefficients, add, then solve and substitute back.'), tryb(n2, 'Decide which variable is easier to eliminate before multiplying.'), tryb(n3, 'If both variables disappear, look at the leftover statement.'),
+  mistakes(('Multiplying only the left side of an equation.', 'Multiply every term, including the constant on the right.'),
+           ('Adding when the coefficients are the same sign, so nothing cancels.', 'Multiply one equation by a negative number so the coefficients become opposites.'),
+           ('Sign errors when adding negative terms.', 'Line up the terms in columns and add each column carefully.'),
+           ('Stopping after one variable.', 'Substitute back and write the ordered pair.')),
+  recap('Standard form first, then make one variable cancel by multiplying, then add.', 'Multiply EVERY term of the equation you scale.', 'Substitute back and check in both original equations.', 'Both variables cancel: false means no solution, true means infinitely many.')]))
+
+# ===================================================================== 12.4
+w1 = pick(gen3.mk_124_tickets); w2 = pick(gen3.mk_124_numbers); w3 = pick(gen3.mk_124_mix); w4 = pick(gen3.mk_124_boat)
+x1_ = pick(gen3.mk_124_cost); x2_ = pick(gen3.mk_124_rect); x3_ = pick(gen3.mk_124_angles)
+L.append(dict(id='a-12.4', sec='12.4', group=GROUP, tag='12.4', title='Applications of systems', mins=16,
+  goal='Turn a word problem with two unknowns into two equations, solve, and answer the question that was asked.', book='12.4 Applications of Linear Equations in Two Variables, p. 802',
+  blocks=[
+  text('Two unknowns, two equations', 'In Chapter 10 a word problem had one unknown, so one equation was enough. When a story has two unknowns, such as the number of adult tickets and the number of child tickets, you need two equations: a system.', 'Each fact in the story becomes one equation. Usually one fact is about how many, and the other is about how much.', pg=cite(802, 'Applications of Linear Equations in Two Variables')),
+  rule('A routine that works', '1) Read the problem and decide what the two unknowns are. Define each variable with units. 2) Write one equation for each fact in the story. 3) Solve the system by substitution or addition. 4) Answer the question that was actually asked, with units. 5) Check the numbers against the story, not just the equations.', 'The English-to-equation step is the part to double check yourself: re-read each sentence and make sure the equation says the same thing.'),
+  exb(w1, h='Example 1: counting tickets and money', lead='A \u201chow many\u201d fact and a \u201chow much money\u201d fact.'), exb(w2, h='Example 2: two numbers'), exb(w3, h='Example 3: a mixture'), exb(w4, h='Example 4: a boat and a current', lead='With the current, speeds add. Against it, they subtract.'),
+  tryb(x1_, 'Write one equation for each purchase. Then use the addition method.'), tryb(x2_, 'Perimeter gives one equation, the length-and-width fact gives the other.'), tryb(x3_, 'Supplementary angles add to 180 degrees.'),
+  mistakes(('Answering with the wrong unknown.', 'Re-read the last sentence. The system gives both unknowns, but only one is the answer.'),
+           ('Defining a variable vaguely, like \u201clet x be tickets.\u201d', 'Say exactly what it counts: \u201clet a be the number of adult tickets.\u201d'),
+           ('Using a percent as 20 instead of 0.20 in mixture problems.', 'Change percents to decimals before multiplying.'),
+           ('Checking only the equations, not the story.', 'Put the answers back into the words: do the totals match, are the numbers sensible?')),
+  recap('Two unknowns need two equations: one per fact in the story.', 'Define each variable with units.', 'Solve with substitution or addition, then answer the question asked.', 'Check against the story.')]))
+
+# ===================================================================== 17.5
+i1 = pick(gen3.mk_175_graph, lambda it: it['a'].startswith('Dashed') and 'above' in it['a']); i2 = pick(gen3.mk_175_graph, lambda it: it['a'].startswith('Solid') and 'below' in it['a']); i3 = pick(gen3.mk_175_pair); i4 = pick(gen3.mk_175_system)
+z1 = pick(gen3.mk_175_graph); z2 = pick(gen3.mk_175_pair); z3 = pick(gen3.mk_175_system)
+L.append(dict(id='a-17.5', sec='17.5', group=GROUP, tag='17.5', title='Inequalities in two variables', mins=14,
+  goal='Graph a linear inequality: boundary line (solid or dashed), then shade the side that makes it true.', book='17.5 Linear Inequalities and Systems of Linear Inequalities in Two Variables, p. 1159',
+  blocks=[
+  text('A whole region of solutions', 'A linear inequality in two variables looks like y > 2x \u2212 3 or 3x + 2y \u2264 6. A solution is an ordered pair that makes it true. There are infinitely many, and they fill a whole region of the plane, one side of a line.', pg=cite(1159, 'A linear inequality in two variables x and y is an inequality that can be written in one of the following forms')),
+  rule('Graph it in three moves', '1) Graph the boundary line: replace the inequality symbol with = and graph that line. 2) Dashed or solid? Dashed for < or > (the line itself is not a solution). Solid for \u2264 or \u2265 (the line is part of the answer). 3) Shade the side that makes the inequality true. For y > mx + b or y \u2265 mx + b shade above the line. For y < mx + b or y \u2264 mx + b shade below.', pg=cite(1159, 'Draw a dashed line if the inequality is strict')),
+  visual('plane', 'y > 2x \u2212 3: dashed boundary (strict inequality), shaded above because y is greater than the line.', h='A dashed boundary and shading above', lines=[{'m': 2, 'b': -3, 'dash': True, 'label': 'y = 2x \u2212 3', 'lx': -1.5}], shade=[{'m': 2, 'b': -3, 'above': True}]),
+  {'t': 'visual', 'kind': 'ineqplay', 'h': 'Try it yourself', 'rise': 1, 'run': 2, 'b': 1, 'op': '<', 'cap': 'Change the symbol and the line. Tap points to test them. A green check means the point is a solution; a red x means it is not. Notice what changes when you switch between < and \u2264.'},
+  rule('The test-point check', 'To be sure you shaded the right side, pick a point not on the line (the origin (0, 0) is the easiest) and substitute it. If the inequality is true, shade the side with that point. If it is false, shade the other side.', 'This is the safest method, especially when the inequality is in standard form. Dividing by a negative number to solve for y flips the symbol, and that is where many shading mistakes come from.'),
+  exb(i1, h='Example 1: dashed, shade above'), exb(i2, h='Example 2: solid, shade below'), exb(i3, h='Example 3: testing a pair'), exb(i4, h='Example 4: a system of inequalities', lead='The solution must satisfy both inequalities: the overlap of the shaded regions.'),
+  tryb(z1, 'Check the symbol for dashed or solid, and use a test point for the shading.'), tryb(z2, 'Substitute each pair. Remember that a strict inequality does not include points on the line.'), tryb(z3, 'The pair must make both inequalities true.'),
+  mistakes(('Drawing a solid line for a strict inequality (or dashed for \u2264, \u2265).', 'Dashed for < and >. Solid for \u2264 and \u2265.'),
+           ('Shading above when it should be below because the coefficient of y was negative.', 'Dividing by a negative number flips the symbol. Or avoid the trap: use a test point.'),
+           ('Using a test point that lies on the line.', 'Pick a point that is clearly on one side. (0, 0) is easiest unless the line passes through it.'),
+           ('Counting a point on a dashed line as a solution.', 'Points on a dashed boundary make the inequality false.')),
+  recap('Boundary line: replace the symbol with =. Dashed for < and >, solid for \u2264 and \u2265.', 'Shade the side that makes the inequality true. Test a point to be sure.', 'A system of inequalities is the overlap of the regions.', 'Dividing by a negative number flips the symbol.')]))
+
 if __name__ == '__main__':
-    json.dump(L, open(os.path.join(HERE, 'lessons2_ch11.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump(L11, open(os.path.join(HERE, 'lessons2_ch11.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump(L[len(L11):], open(os.path.join(HERE, 'lessons2_ch12.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     print('lessons:', len(L), '| blocks:', sum(len(l['blocks']) for l in L), '| examples:', sum(b['t'] == 'example' for l in L for b in l['blocks']), '| checks:', sum(b['t'] == 'try' for l in L for b in l['blocks']), '| book citations verified:', len(CITES))

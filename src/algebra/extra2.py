@@ -53,3 +53,7 @@ TEACH = [
    ('For the x-intercept, set y = 0 and solve for x', ['y = 0', 'y equals 0', 'set y', 'zero']),
    ('For the y-intercept, set x = 0 and solve for y', ['x = 0', 'x equals 0', 'set x']),
    ('Intercepts are points, so write both coordinates such as (3, 0) and (0, 2)', ['point', 'ordered pair', 'coordinates', '(']))]
+
+import extra2b
+CONCEPTS += extra2b.CONCEPTS
+TEACH += extra2b.TEACH
