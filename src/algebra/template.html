@@ -115,6 +115,15 @@ textarea{font:inherit;color:inherit;background:var(--surface);border:1.5px solid
 .warn{border-color:var(--bad);background:var(--bad-bg)}
 .qtext{font-family:var(--display);font-size:22px;line-height:1.3}
 .mono{font-family:var(--mono)}
+
+/* coordinate plane and line labs */
+.planebox{max-width:400px;margin:8px auto}
+.planebox svg{width:100%;height:auto;display:block;touch-action:manipulation}
+.planebox svg text{font-family:var(--mono)}
+.steppers{display:grid;gap:8px}
+.lstep{display:grid;grid-template-columns:1fr 56px 56px 56px;align-items:center;gap:8px}
+.lstep .btn{min-height:48px;font-size:22px;padding:0}
+.stepval{text-align:center;font-family:var(--mono);font-size:20px}
 </style>
 </head>
 <body>

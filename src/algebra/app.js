@@ -3,6 +3,8 @@
 const D = window.DATA;
 const KEY = 'mat1033.v1';
 const TITLES = {}; D.bank.forEach(s => TITLES[s.sec] = s.title);
+const TESTN = sec => (D.tests || {})[sec] || 1;                       // which test a section belongs to
+const LOADED = [...new Set(D.bank.map(s => TESTN(s.sec)))].sort();   // tests that have material loaded
 const ITEMS = [];
 D.bank.forEach(s => s.items.forEach(it => { it.id = 'p' + hash(it.q + it.a); ITEMS.push(it); }));
 D.concepts.forEach(c => c.id = 'c' + hash(c.t));
@@ -70,6 +72,8 @@ const secStats = sec => {
   const it = ITEMS.filter(x => x.sec === sec); const done = it.filter(x => S.q[x.id] && S.q[x.id].last === 1).length;
   return {n: it.length, done, pct: it.length ? Math.round(100 * done / it.length) : 0};
 };
+const testItems = n => ITEMS.filter(x => TESTN(x.sec) === n);
+const testPct = n => { const it = testItems(n); return it.length ? Math.round(100 * it.filter(x => S.q[x.id] && S.q[x.id].last === 1).length / it.length) : 0; };
 const overall = () => { const d = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 1).length; return Math.round(100 * d / ITEMS.length); };
 
 // ---------- dates (as written in the syllabus; year assumed 2027) ----------
@@ -87,22 +91,22 @@ function vHome() {
   const missed = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 0).length;
   return h('div', {class: 'stack'},
     h('header', {class: 'hero'}, h('p', {class: 'eyebrow'}, 'MAT 1033 \u00b7 Intermediate Algebra'), h('h1', {}, 'Algebra'),
-      h('p', {class: 'muted'}, 'Test 1 material is loaded: Chapter 10 and sections 17.1 and 17.3. Every answer was checked by a computer algebra system.')),
+      h('p', {class: 'muted'}, 'Loaded: Test 1 (Chapter 10, 17.1, 17.3) and Test 2 (Chapters 11 and 12, 17.5). Every answer was checked by a computer algebra system.')),
     nt && h('button', {class: 'tile wide examcard', onclick: () => go('plan')}, h('span', {class: 'eyebrow'}, `${nt.name} \u00b7 ${nt.label} (date not confirmed)`), h('b', {}, `About ${dayDiff(nt.d)} days away`), h('span', {}, 'The syllabus dates look like last year\u2019s calendar. Tap to see why, and how you are graded.')),
     nextLessonCard(),
     h('div', {class: 'stats'}, stat(streak(), 'day streak'), stat(acc == null ? '\u2014' : acc + '%', 'answered right'), stat(overall() + '%', 'items mastered')),
-    h('h2', {}, 'Sections'),
-    ...D.bank.map(s => { const st = secStats(s.sec), bk = D.book[s.sec];
-      return h('section', {class: 'card'}, h('div', {class: 'row'}, h('span', {class: 'tag'}, s.sec), h('span', {class: 'muted small'}, `${st.pct}% mastered`)),
-        h('h3', {}, s.title), h('div', {class: 'bar'}, h('i', {style: `width:${st.pct}%`})),
-        h('p', {class: 'muted small'}, `${st.n} problems \u00b7 book: ${bk.name}, p. ${bk.pg}`),
-        secButtons(s.sec));
-    }),
+    ...LOADED.flatMap(n => [h('h2', {}, `Test ${n} \u00b7 ${testPct(n)}% mastered`),
+      ...D.bank.filter(s => TESTN(s.sec) === n).map(s => { const st = secStats(s.sec), bk = D.book[s.sec];
+        return h('section', {class: 'card'}, h('div', {class: 'row'}, h('span', {class: 'tag'}, s.sec), h('span', {class: 'muted small'}, `${st.pct}% mastered`)),
+          h('h3', {}, s.title), h('div', {class: 'bar'}, h('i', {style: `width:${st.pct}%`})),
+          h('p', {class: 'muted small'}, `${st.n} problems \u00b7 book: ${bk.name}, p. ${bk.pg}`),
+          secButtons(s.sec));
+      })]),
     h('h2', {}, 'Jump in'),
     h('div', {class: 'grid2'},
-      h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'test'}})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed, graded at the end')),
+      ...LOADED.map(n => h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'test', test: n}})}, h('b', {}, `Test ${n} practice`), h('span', {}, '20 mixed, graded at the end'))),
       h('button', {class: 'tile', onclick: () => go('quiz', {run: {mode: 'misses'}})}, h('b', {}, 'Review misses'), h('span', {}, missed + ' to fix')),
-      h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Balance tiles, number line')),
+      h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Balance, number line, slope, lines')),
       h('button', {class: 'tile', onclick: () => go('teach')}, h('b', {}, 'Teach it'), h('span', {}, 'Explain it to a friend'))),
     h('p', {class: 'muted small'}, storageOK ? 'Progress saves on this device in this browser.' : 'This browser blocked saving, so progress resets when you close the page.'));
 }
@@ -131,14 +135,14 @@ function menu() {
     h('p', {class: 'muted'}, 'Real tests may not give answer choices, so once a topic feels familiar, also practice with Type answer or Paper first.'),
     h('div', {class: 'seg'}, modes.map(([k, l]) => h('button', {'aria-pressed': String(S.mode === k), onclick: () => { S.mode = k; save(); render(); }}, l))),
     h('p', {class: 'muted small'}, S.mode === 'choices' ? 'Pick from four answers. Wrong choices name the mistake that leads to them.' : S.mode === 'type' ? 'Type the number. Fractions like 3/2 and decimals both work. Items whose answer is not a single number still use choices.' : 'Work it out on paper, then reveal the answer and steps and mark yourself.'),
-    h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'test'})}, h('b', {}, 'Test 1 practice test'), h('span', {}, '20 mixed problems \u00b7 choices \u00b7 graded at the end')),
+    ...LOADED.map(n => h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'test', test: n})}, h('b', {}, `Test ${n} practice test`), h('span', {}, '20 mixed problems \u00b7 choices \u00b7 graded at the end'))),
     h('button', {class: 'tile wide', onclick: () => startRunGo({mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, 'Problems you got wrong last time')),
     ...D.bank.map(s => h('button', {class: 'tile wide', onclick: () => lessonGate(s.sec, () => go('quiz', {run: {sec: s.sec}}))}, h('b', {}, `${s.sec} ${s.title}`), h('span', {}, `${secStats(s.sec).done} of ${s.items.length} mastered \u00b7 ` + ((LES().find(l => l.sec === s.sec) && !lessonDone(LES().find(l => l.sec === s.sec).id)) ? 'lesson not taken yet' : 'lesson done')))));
 }
 function startRunGo(o) { startRun(o); render(); }
 function startRun(o) {
   let pool, n = 10, test = false, title;
-  if (o.mode === 'test') { pool = ITEMS; n = 20; test = true; title = 'Test 1 practice test'; }
+  if (o.mode === 'test') { const tn = o.test || 1; pool = testItems(tn); n = 20; test = true; title = `Test ${tn} practice test`; }
   else if (o.mode === 'misses') { pool = ITEMS.filter(x => S.q[x.id] && S.q[x.id].last === 0); title = 'Review misses'; }
   else { pool = ITEMS.filter(x => x.sec === o.sec); title = `${o.sec} ${TITLES[o.sec]}`; }
   pool = shuffle(pool).slice(0, n);
@@ -146,6 +150,7 @@ function startRun(o) {
   run = {title, test, o, items: pool.map(x => ({x, opts: shuffle([{t: x.a, ok: true}, ...x.d.map(d => ({t: d.t, why: d.why}))]), pick: null, typed: '', revealed: false, ok: null})), i: 0, finished: false};
 }
 function promptOf(x) {
+  if (x.pr) return x.pr;
   if (x.sec === '10.2' || x.sec === '10.3') return 'Solve for x:';
   if (x.ask) return `Solve, and write the answer ${x.ask}:`;
   return null;
@@ -227,10 +232,14 @@ let lab = null;
 function vLabs() {
   if (lab === 'bal') return labBal();
   if (lab === 'nl') return labNl();
+  if (lab === 'sp') return h('div', {class: 'stack'}, back(), h('h1', {}, 'Slope explorer'), h('p', {class: 'muted'}, 'Tap two points. The picture shows the rise, the run, and the slope.'), slopePlay({challenge: true}));
+  if (lab === 'mb') return h('div', {class: 'stack'}, back(), h('h1', {}, 'Line builder'), h('p', {class: 'muted'}, 'Change the rise, the run and the y-intercept. Watch the equation change with the line.'), mbPlay({challenge: true}));
   const tile = (id, t, d) => h('button', {class: 'tile wide', onclick: () => { lab = id; render(); }}, h('b', {}, t), h('span', {}, d));
   return h('div', {class: 'stack'}, h('h1', {}, 'Labs'), h('p', {class: 'muted'}, 'Learn by doing. Try a move, see what it does, undo it, try another.'),
     tile('bal', 'Balance and tiles', 'Do the same thing to both sides until x is alone'),
-    tile('nl', 'Number-line builder', 'Graph inequality answers: place dots, then shade'));
+    tile('nl', 'Number-line builder', 'Graph inequality answers: place dots, then shade'),
+    tile('sp', 'Slope explorer', 'Tap two points and see rise over run'),
+    tile('mb', 'Line builder', 'Match a hidden line by setting slope and intercept'));
 }
 const back = () => h('button', {class: 'linkbtn', onclick: () => { lab = null; render(); }}, '\u2190 All labs');
 
@@ -463,7 +472,7 @@ function vPlan() {
     const d = dateOf(p.d), isT = /^(TEST|FINAL)/.test(p.t), left = dayDiff(d);
     out.append(h('section', {class: 'card' + (isT ? '' : '')},
       h('div', {class: 'row'}, h('span', {class: 'tag'}, `${p.d} ${WD[d.getDay()]}`), h('span', {class: 'small muted'}, left >= 0 ? left + ' days' : 'past')),
-      h('b', {}, p.t), p.s.length ? h('button', {class: 'btn', onclick: () => lessonGate(p.s[0], () => go('quiz', {run: {sec: p.s[0]}}))}, 'Practice ' + p.s.join(', ')) : h('span', {class: 'small muted'}, D.plan.indexOf(p) < 11 ? '' : 'coming soon')));
+      h('b', {}, p.t), p.s.length ? h('div', {class: 'row gap'}, ...p.s.map(sec => h('button', {class: 'btn', onclick: () => lessonGate(sec, () => go('quiz', {run: {sec}}))}, 'Practice ' + sec))) : (/^(TEST|FINAL)|review|overview/i.test(p.t) ? null : h('span', {class: 'small muted'}, 'coming soon'))));
   });
   out.append(h('p', {class: 'muted small'}, 'Source: the course schedule in your syllabus. It says the schedule is subject to change.'));
   return out;
@@ -477,6 +486,7 @@ function mathFmt(input) {
   let buf = '';
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
+    if (ch === '{') { const e = s.indexOf('}', i), body = e > i ? s.slice(i + 1, e) : '', k = body.indexOf('/'); if (k > 0) { if (buf) out.push(buf); buf = ''; out.push(frac(body.slice(0, k), body.slice(k + 1))); i = e; continue; } }
     if (ch === '\u00bd') { if (buf) out.push(buf); buf = ''; out.push(frac('1', '2')); continue; }
     if (ch !== '/') { buf += ch; continue; }
     let ns, num;
@@ -549,8 +559,126 @@ function balDemo(b) {
   }
   draw(); return box;
 }
+// ---------- COORDINATE PLANE: pictures for lessons and the slope / line labs ----------
+const gcdJ = (a, b) => b ? gcdJ(b, a % b) : Math.abs(a);
+const MIN_ = '\u2212', mn = v => String(v).replace('-', MIN_);
+function fracTxt(n, d) {
+  const g = gcdJ(n, d) || 1; n /= g; d /= g; if (d < 0) { n = -n; d = -d; }
+  return (n < 0 ? MIN_ : '') + (d === 1 ? Math.abs(n) : '{' + Math.abs(n) + '/' + d + '}');
+}
+function lineEqText(rise, run, b) {
+  const g = gcdJ(rise, run) || 1; let n = rise / g, d = run / g; if (d < 0) { n = -n; d = -d; }
+  const sl = n === 0 ? '' : d === 1 ? (n === 1 ? 'x' : n === -1 ? MIN_ + 'x' : mn(n) + 'x') : fracTxt(n, d) + 'x';
+  if (!sl) return 'y = ' + mn(b);
+  return 'y = ' + sl + (b === 0 ? '' : (b > 0 ? ' + ' : ' ' + MIN_ + ' ') + Math.abs(b));
+}
+function planeSvg(o = {}) {
+  const lo = o.lo == null ? -6 : o.lo, hi = o.hi == null ? 6 : o.hi, N = hi - lo, PAD = 22, W = 320, S = (W - 2 * PAD) / N;
+  const X = v => PAD + (v - lo) * S, Y = v => PAD + (hi - v) * S;
+  const svg = sv('svg', {viewBox: `0 0 ${W} ${W}`, role: 'img', 'aria-label': o.label || 'Coordinate plane', class: 'plane'});
+  const id = 'pc' + Math.random().toString(36).slice(2, 8);
+  svg.append(sv('defs', {}, sv('clipPath', {id}, sv('rect', {x: PAD, y: PAD, width: W - 2 * PAD, height: W - 2 * PAD}))));
+  for (let v = lo; v <= hi; v++) if (v !== 0) {
+    svg.append(sv('line', {x1: X(v), y1: PAD, x2: X(v), y2: W - PAD, stroke: 'var(--line)'}), sv('line', {x1: PAD, y1: Y(v), x2: W - PAD, y2: Y(v), stroke: 'var(--line)'}));
+  }
+  const layer = sv('g', {'clip-path': `url(#${id})`}); svg.append(layer);
+  const far = 40;
+  (o.shade || []).forEach(s => {   // {m,b,above} or {x,right}
+    let poly;
+    if (s.x != null) poly = s.right ? [[s.x, hi + 1], [hi + 1, hi + 1], [hi + 1, lo - 1], [s.x, lo - 1]] : [[s.x, hi + 1], [lo - 1, hi + 1], [lo - 1, lo - 1], [s.x, lo - 1]];
+    else { const y0 = s.m * (lo - 1) + s.b, y1 = s.m * (hi + 1) + s.b; poly = s.above ? [[lo - 1, y0], [hi + 1, y1], [hi + 1, far], [lo - 1, far]] : [[lo - 1, y0], [hi + 1, y1], [hi + 1, -far], [lo - 1, -far]]; }
+    layer.append(sv('polygon', {points: poly.map(([a, b]) => X(a) + ',' + Y(b)).join(' '), fill: s.color || '#0a6c8f', 'fill-opacity': .18}));
+  });
+  svg.append(sv('line', {x1: PAD, y1: Y(0), x2: W - PAD, y2: Y(0), stroke: 'var(--muted)', 'stroke-width': 2}), sv('line', {x1: X(0), y1: PAD, x2: X(0), y2: W - PAD, stroke: 'var(--muted)', 'stroke-width': 2}));
+  const step = N > 14 ? 5 : N > 8 ? 2 : 1;
+  for (let v = lo; v <= hi; v++) if (v !== 0 && v % step === 0) {
+    svg.append(svt(X(v), Y(0) + 14, mn(v), {'font-size': 10}), svt(X(0) - 9, Y(v) + 4, mn(v), {'font-size': 10, 'text-anchor': 'end'}));
+  }
+  svg.append(svt(W - PAD + 8, Y(0) - 6, 'x', {fill: 'var(--ink)', 'font-style': 'italic'}), svt(X(0) + 10, PAD - 6, 'y', {fill: 'var(--ink)', 'font-style': 'italic'}));
+  (o.lines || []).forEach(l => {
+    const col = l.color || '#0a6c8f', at = {stroke: col, 'stroke-width': l.w || 3, 'stroke-linecap': 'round'}; if (l.dash) at['stroke-dasharray'] = '7 6';
+    if (l.x != null) layer.append(sv('line', Object.assign({x1: X(l.x), y1: PAD - 4, x2: X(l.x), y2: W - PAD + 4}, at)));
+    else layer.append(sv('line', Object.assign({x1: X(lo - 1), y1: Y(l.m * (lo - 1) + l.b), x2: X(hi + 1), y2: Y(l.m * (hi + 1) + l.b)}, at)));
+    if (l.label) { const lx = l.lx != null ? l.lx : hi - 1.2, ly = l.x != null ? hi - 1 : l.m * lx + l.b, px = l.x != null ? l.x : lx; svg.append(svt(X(px) + (l.x != null ? 6 : 0), Y(ly) - 10, l.label, {fill: col, 'font-weight': 700, 'font-size': 12, 'text-anchor': l.x != null ? 'start' : 'middle', stroke: 'var(--surface)', 'stroke-width': 3, 'paint-order': 'stroke'})); }
+  });
+  if (o.tri) {   // rise / run
+    const {x1, y1, x2, y2} = o.tri, dx = x2 - x1, dy = y2 - y1;
+    svg.append(sv('line', {x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y1), stroke: '#b86e00', 'stroke-width': 3, 'stroke-dasharray': '2 4', 'stroke-linecap': 'round'}), sv('line', {x1: X(x2), y1: Y(y1), x2: X(x2), y2: Y(y2), stroke: '#1d8a4c', 'stroke-width': 3, 'stroke-dasharray': '2 4', 'stroke-linecap': 'round'}));
+    const halo = {stroke: 'var(--surface)', 'stroke-width': 3, 'paint-order': 'stroke', 'font-weight': 700, 'font-size': 12};
+    svg.append(svt((X(x1) + X(x2)) / 2, Y(y1) + (dy > 0 ? 15 : -7), 'run ' + mn(dx), Object.assign({fill: '#b86e00'}, halo)), svt(X(x2) + (dx > 0 ? 6 : -6), (Y(y1) + Y(y2)) / 2 + 4, 'rise ' + mn(dy), Object.assign({fill: '#1d8a4c', 'text-anchor': dx > 0 ? 'start' : 'end'}, halo)));
+  }
+  (o.pts || []).forEach(p => {
+    svg.append(sv('circle', {cx: X(p.x), cy: Y(p.y), r: 5, fill: p.open ? 'var(--surface)' : (p.color || '#0a6c8f'), stroke: p.color || '#0a6c8f', 'stroke-width': 2.5}));
+    if (p.label) svg.append(svt(X(p.x) + (p.dx == null ? 9 : p.dx), Y(p.y) + (p.dy == null ? -9 : p.dy), p.label, {fill: 'var(--ink)', 'font-weight': 700, 'font-size': 12, 'text-anchor': (p.dx || 9) < 0 ? 'end' : 'start', stroke: 'var(--surface)', 'stroke-width': 3, 'paint-order': 'stroke'}));
+  });
+  return svg;
+}
+const planeBox = svg => h('div', {class: 'diagram planebox'}, svg);
+
+// Tap two lattice points: see the rise, the run and the slope. Optional challenge: make a target slope.
+function slopePlay(o = {}) {
+  const lo = -6, hi = 6, PAD = 22, W = 320, S = (W - 2 * PAD) / (hi - lo), box = h('div', {class: 'stack'}), P = [];
+  let target = o.challenge ? pickTarget() : null, msg = '';
+  function pickTarget() { const t = [[2, 1], [-2, 1], [1, 2], [-1, 2], [3, 2], [-3, 2], [2, 3], [-2, 3], [1, 1], [-1, 1], [3, 1], [-3, 1], [0, 1]]; return t[Math.floor(Math.random() * t.length)]; }
+  function draw() {
+    const a = P[0], b = P[1]; let slopeLine = null, tri = null;
+    if (a && b && (a.x !== b.x || a.y !== b.y)) { tri = {x1: a.x, y1: a.y, x2: b.x, y2: b.y}; if (a.x !== b.x) slopeLine = {m: (b.y - a.y) / (b.x - a.x), b: a.y - (b.y - a.y) / (b.x - a.x) * a.x}; }
+    const svg = planeSvg({lo, hi, pts: P.map((p, i) => ({x: p.x, y: p.y, label: `(${mn(p.x)}, ${mn(p.y)})`, dx: p.x > 2 ? -9 : 9, dy: i ? 18 : -9, color: i ? '#b3362d' : '#0a6c8f'})), lines: slopeLine ? [slopeLine] : (a && b && a.x === b.x && a.y !== b.y ? [{x: a.x}] : []), tri, label: 'Tap two points on the grid'});
+    // big invisible tap targets on every lattice point
+    for (let i = lo; i <= hi; i++) for (let j = lo; j <= hi; j++) {
+      const t = sv('rect', {x: PAD + (i - lo) * S - S / 2, y: PAD + (hi - j) * S - S / 2, width: S, height: S, fill: 'transparent', 'data-pt': i + ',' + j, style: 'cursor:pointer'});
+      t.addEventListener('click', () => { if (P.length >= 2) P.length = 0; P.push({x: i, y: j}); msg = ''; draw(); });
+      svg.append(t);
+    }
+    let read;
+    if (!a) read = h('p', {class: 'muted'}, 'Tap any point on the grid for the first point.');
+    else if (!b) read = h('p', {class: 'muted'}, 'Now tap a second point.');
+    else if (a.x === b.x && a.y === b.y) read = h('p', {class: 'muted'}, 'Those are the same point. Tap a different second point.');
+    else {
+      const dy = b.y - a.y, dx = b.x - a.x;
+      const par = v => v < 0 ? `(${mn(v)})` : String(v);
+      read = h('div', {class: 'eqbox', id: 'sread'}, dx === 0 ? 'Run = 0, so the slope is undefined (a vertical line)' : FM(`slope = rise/run = ${par(dy)}/${par(dx)} = ${fracTxt(dy, dx)}`));
+    }
+    box.replaceChildren(...[o.challenge && h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Challenge'), h('p', {class: 'qtext'}, FM(`Tap two points so the slope is ${target[0] === 0 ? '0' : fracTxt(target[0], target[1]).replace('{', '').replace('}', '')}`))),
+      planeBox(svg), read,
+      o.challenge && b && (a.x !== b.x || a.y !== b.y) && h('button', {class: 'btn primary', id: 'schk', onclick: () => { const dy = b.y - a.y, dx = b.x - a.x; msg = (dx !== 0 && dy * target[1] === target[0] * dx) ? 'ok' : 'no'; draw(); }}, 'Check'),
+      msg === 'ok' && h('section', {class: 'card fb good'}, h('b', {}, 'Yes. That line has the slope you were asked for.'), h('p', {}, 'Any two points on the line give the same slope. Try a different pair.')),
+      msg === 'no' && h('section', {class: 'card fb bad'}, h('b', {}, 'Not that slope.'), h('p', {}, 'Slope = rise over run. The rise is how far up or down you go from the first point; the run is how far right. Try moving the second point.')),
+      h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { P.length = 0; msg = ''; draw(); }}, 'Clear'), o.challenge && h('button', {class: 'btn', id: 'snew', onclick: () => { target = pickTarget(); P.length = 0; msg = ''; draw(); }}, 'New target'))].filter(Boolean));
+  }
+  draw(); return box;
+}
+
+// Line builder: set rise, run and the y-intercept with big steppers. Optional challenge: match a dashed target line.
+function mbPlay(o = {}) {
+  const box = h('div', {class: 'stack'}); let st = {rise: o.rise != null ? o.rise : 1, run: o.run || 1, b: o.b || 0}, target = o.challenge ? newT() : null, msg = '';
+  function newT() { const runs = [1, 1, 2, 3], run = runs[Math.floor(Math.random() * 4)], rise = Math.floor(Math.random() * 7) - 3, b = Math.floor(Math.random() * 9) - 4; return {rise, run, b}; }
+  const val = s => s.rise / s.run;
+  const stepper = (label, key, lo, hi, tip) => h('div', {class: 'lstep'}, h('span', {class: 'small muted'}, label),
+    h('button', {class: 'btn', 'aria-label': label + ' down', onclick: () => { if (st[key] > lo) { st[key]--; msg = ''; draw(); } }}, '\u2212'), h('b', {class: 'stepval'}, mn(st[key])), h('button', {class: 'btn', 'aria-label': label + ' up', onclick: () => { if (st[key] < hi) { st[key]++; msg = ''; draw(); } }}, '+'));
+  function draw() {
+    const m = val(st), lines = [];
+    if (target) lines.push({m: val(target), b: target.b, color: '#8a8f98', dash: true, w: 3});
+    lines.push({m, b: st.b});
+    const tp = target ? [-2, 3].map(x => ({x, y: val(target) * x + target.b})).filter(p => Math.abs(p.y) <= 6 && Number.isInteger(p.y)) : [];
+    box.replaceChildren(...[o.challenge && h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Challenge'), h('p', {class: 'qtext'}, 'Build the blue line so it lies right on top of the dashed gray line.')),
+      h('div', {class: 'eqbox', id: 'mbeq'}, FM(lineEqText(st.rise, st.run, st.b))),
+      h('p', {class: 'muted small center'}, FM(`slope = rise/run = ${st.rise < 0 ? '(' + mn(st.rise) + ')' : st.rise}/${st.run}`)),
+      planeBox(planeSvg({lines, pts: tp.map(p => ({x: p.x, y: p.y, color: '#8a8f98', label: `(${mn(p.x)}, ${mn(p.y)})`, dx: 9})), label: 'Your line and the target line'})),
+      h('div', {class: 'steppers'}, stepper('rise', 'rise', -6, 6), stepper('run', 'run', 1, 6), stepper('y-intercept b', 'b', -6, 6)),
+      o.challenge && h('button', {class: 'btn primary', id: 'mbchk', onclick: () => { msg = (st.rise * target.run === target.rise * st.run && st.b === target.b) ? 'ok' : 'no'; draw(); }}, 'Check'),
+      msg === 'ok' && h('section', {class: 'card fb good'}, h('b', {}, 'They match.'), h('p', {}, FM('The target was ' + lineEqText(target.rise, target.run, target.b) + '. The slope tells you how it leans and b tells you where it crosses the y-axis.'))),
+      msg === 'no' && h('section', {class: 'card fb bad'}, h('b', {}, 'Not on top of it yet.'), h('p', {}, st.b !== target.b ? 'Check where the dashed line crosses the y-axis, and set b to that y value.' : 'The crossing point is right. Now match the lean: how far does the dashed line rise for each run?')),
+      o.challenge && h('button', {class: 'btn', id: 'mbnew', onclick: () => { target = newT(); st = {rise: 1, run: 1, b: 0}; msg = ''; draw(); }}, 'New target')].filter(Boolean));
+  }
+  draw(); return box;
+}
+
 window.DIAGRAMS = {
   balance: balDemo,
+  plane: b => planeBox(planeSvg(b)),
+  slopeplay: b => slopePlay(b),
+  mbplay: b => mbPlay(b),
   numberline: b => lineSvg(b.iv, Object.assign(ivRange(b.iv), {label: b.cap || 'Number line'})),
   abs: b => {
     const a = b.a, iv = b.kind2 === 'lt' ? [{lo: String(-a), hi: String(a), lc: false, hc: false}] : [{lo: null, hi: String(-a), lc: false, hc: false}, {lo: String(a), hi: null, lc: false, hc: false}];
