@@ -65,6 +65,7 @@ function blockNode(l, b, i) {
     case 'visual': { const d = (window.DIAGRAMS || {})[b.kind]; return h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), d ? d(b) : h('p', {class: 'muted'}, '(picture unavailable)'), b.cap && h('p', {class: 'muted'}, FM(b.cap)), src); }
     case 'example': return exampleNode(b, i);
     case 'try': return tryNode(b, i);
+    case 'think': return thinkNode(l, b, i);
     case 'mistakes': return h('div', {class: 'stack'}, h('h2', {}, b.h || 'Common mistakes'), ...b.items.map(([m, f]) => h('section', {class: 'card'}, h('p', {}, h('b', {class: 'bad-text'}, '\u2717 '), FM(m)), h('p', {}, h('b', {class: 'ok-text'}, '\u2713 '), FM(f)))), src);
     case 'recap': return recapNode(l, b);
   }
@@ -85,6 +86,22 @@ function exampleNode(b, i) {
   const box = h('div', {class: 'stack'}, b.h && h('h2', {}, b.h), h('section', {class: 'card'}, h('p', {class: 'muted small'}, b.lead || 'Worked example'), h('p', {class: 'qtext'}, FM(b.q))), stepList(b.steps, k));
   if (k < n) box.append(h('div', {class: 'row gap'}, h('button', {class: 'btn primary', id: 'estep', onclick: () => { les.shown[i] = k + 1; render(); }}, 'Next step'), h('button', {class: 'btn', onclick: () => { les.shown[i] = n; render(); }}, 'Show all')));
   else box.append(h('section', {class: 'card fb good'}, h('b', {}, FM('Answer: ' + b.ans))));
+  return box;
+}
+function thinkNode(l, b, i) {
+  const T = (les.thinks = les.thinks || {}), st = T[i] || (T[i] = {text: '', shown: false});
+  const box = h('div', {class: 'stack'}, h('span', {class: 'tag'}, 'Think about it'), h('p', {class: 'qtext'}, FM(b.q)));
+  if (!st.shown) {
+    box.append(b.hint && h('p', {class: 'muted'}, h('b', {}, 'Hint: '), b.hint),
+      h('textarea', {id: 'thinkbox', rows: 5, placeholder: 'Write your answer in your own words. Explaining it, even to yourself, is how it sticks.', oninput: e => { st.text = e.target.value; }}, st.text),
+      h('button', {class: 'btn primary', id: 'thinkshow', onclick: () => { st.shown = true; render(); }}, 'Show the answer'));
+    return box;
+  }
+  if (st.text.trim()) box.append(h('section', {class: 'card'}, h('p', {class: 'muted small'}, 'Your answer'), h('p', {}, st.text)));
+  box.append(h('h2', {}, 'A strong answer covers'),
+    ...b.a.map((p, k) => { const c = citeOf(l, {pg: p.pg}); return h('section', {class: 'card thinkpt'}, h('div', {class: 'row'}, h('span', {class: 'tag'}, String(k + 1)), c && h('span', {class: 'tag'}, c)), h('p', {}, FM(p.t))); }),
+    h('p', {class: 'muted small'}, 'Compare with what you wrote. For any point you missed, rewrite it in your own words.'),
+    h('button', {class: 'btn', id: 'thinkedit', onclick: () => { st.shown = false; render(); }}, 'Edit my answer'));
   return box;
 }
 function tryNode(b, i) {

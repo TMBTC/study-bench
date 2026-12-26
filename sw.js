@@ -1,5 +1,5 @@
-// Offline cache for Study Bench. Built by tools/build_site.py. Build 20261225-193158.
-const V = 'sb-5313bf7c';
+// Offline cache for Study Bench. Built by tools/build_site.py. Build 20261226-182814.
+const V = 'sb-8e0b6fd1';
 const CORE = ["courses.json", "courses/bio1005/index.html", "courses/mat1033/index.html", "fonts/BricolageGrotesque-600.woff2", "fonts/BricolageGrotesque-700.woff2", "fonts/IBMPlexMono-500.woff2", "fonts/SourceSans3-400.woff2", "fonts/SourceSans3-600.woff2", "fonts/fonts.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "manifest.webmanifest", "./", "courses/bio1005/", "courses/mat1033/"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
