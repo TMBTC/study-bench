@@ -1,7 +1,8 @@
 // Biology 1005 study app. Phone first. All content comes from verified.json (inlined by build.py).
 'use strict';
 const D = window.DATA;
-const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function'};
+const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function', 4: 'Nutrition, Enzymes, and Metabolism'};
+const CH_LIST = Object.keys(CHAPTERS).map(Number);
 const KEY = 'bio1005.v1';
 
 // ---------- small helpers ----------
@@ -139,13 +140,13 @@ function vHome() {
     h('header', {class: 'hero'},
       h('p', {class: 'eyebrow'}, 'BSC 1005 \u00b7 Introduction to Biology'),
       h('h1', {}, 'Biology'),
-      h('p', {class: 'muted'}, 'Every question and card cites the page it came from. Chapters 1\u20133 are loaded.')),
+      h('p', {class: 'muted'}, 'Every question and card cites the page it came from. Chapters ' + CH_LIST[0] + '\u2013' + CH_LIST[CH_LIST.length - 1] + ' are loaded.')),
     nextExamCard(),
     nextLessonCard(),
     h('div', {class: 'stats'},
       stat(streak(), 'day streak'), stat(acc == null ? '\u2014' : acc + '%', 'answered right'), stat(dueCards().length, 'cards due')),
     h('h2', {}, 'Chapters'),
-    ...[1, 2, 3].map(ch => {
+    ...CH_LIST.map(ch => {
       const s = chStats(ch);
       return h('section', {class: 'card'},
         h('div', {class: 'row'}, h('span', {class: 'tag'}, 'Chapter ' + ch), h('span', {class: 'muted small'}, s.pct + '% mastered')),
@@ -156,7 +157,7 @@ function vHome() {
     }),
     h('h2', {}, 'Jump in'),
     h('div', {class: 'grid2'},
-      h('button', {class: 'tile', onclick: () => go('quiz', {mode: 'test'})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed questions, graded at the end')),
+      h('button', {class: 'tile', onclick: () => go('quiz', {mode: 'test'})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed, finished chapters only')),
       h('button', {class: 'tile', onclick: () => go('quiz', {mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, missed + ' to fix')),
       h('button', {class: 'tile', onclick: () => go('labs')}, h('b', {}, 'Labs'), h('span', {}, 'Drag, sort, and try things')),
       h('button', {class: 'tile', onclick: () => go('teach')}, h('b', {}, 'Teach it'), h('span', {}, 'Explain it to a friend'))),
@@ -194,7 +195,7 @@ function vCards() {
     ui.sub = {ch};
   }
   const s = cardSess;
-  const picker = h('div', {class: 'seg'}, [0, 1, 2, 3].map(c => h('button', {
+  const picker = h('div', {class: 'seg'}, [0, ...CH_LIST].map(c => h('button', {
     'aria-pressed': String(c === s.ch), onclick: () => { cardSess = null; ui.sub = {ch: c}; render(); }
   }, c ? 'Ch ' + c : 'All')));
   if (!s.queue.length) {
@@ -240,17 +241,19 @@ function quizMenu() {
   return h('div', {class: 'stack'}, h('h1', {}, 'Practice'), note && h('section', {class: 'card fb good'}, note),
     h('p', {class: 'muted'}, 'Chapter quizzes show the answer and the book page right after each question. The practice test waits until the end, like a real exam.'),
     h('button', {class: 'tile wide', onclick: () => go('cards')}, h('b', {}, 'Flashcards'), h('span', {}, `${dueCards().length} cards due \u00b7 missed cards come back sooner`)),
-    ...[1, 2, 3].map(ch => h('button', {class: 'tile wide', onclick: () => lessonGate(ch, () => go('quiz', {ch, auto: true}))}, h('b', {}, `Chapter ${ch} quiz`), h('span', {}, CHAPTERS[ch] + ' \u00b7 10 questions \u00b7 ' + (LES().filter(l => l.ch === ch).every(l => lessonDone(l.id)) ? 'lessons done' : 'lessons not finished')))),
-    h('button', {class: 'tile wide', onclick: () => startQuiz({mode: 'test'})}, h('b', {}, 'Practice test'), h('span', {}, '20 mixed questions \u00b7 graded at the end')),
+    ...CH_LIST.map(ch => h('button', {class: 'tile wide', onclick: () => lessonGate(ch, () => go('quiz', {ch, auto: true}))}, h('b', {}, `Chapter ${ch} quiz`), h('span', {}, CHAPTERS[ch] + ' \u00b7 10 questions \u00b7 ' + (LES().filter(l => l.ch === ch).every(l => lessonDone(l.id)) ? 'lessons done' : 'lessons not finished')))),
+    h('button', {class: 'tile wide', onclick: () => startQuiz({mode: 'test'})}, h('b', {}, 'Practice test'), h('span', {}, CH_LIST.some(learnedCh) && !CH_LIST.every(learnedCh) ? `20 mixed questions from the ${CH_LIST.filter(learnedCh).length} of ${CH_LIST.length} chapters you have finished \u00b7 graded at the end` : CH_LIST.every(learnedCh) ? '20 mixed questions \u00b7 graded at the end' : 'No chapter finished yet, so this uses every chapter \u00b7 graded at the end')),
+    CH_LIST.some(learnedCh) && !CH_LIST.every(learnedCh) && h('button', {class: 'linkbtn', id: 'testall', onclick: () => startQuiz({mode: 'test', all: true})}, 'Include the chapters I have not finished'),
     h('button', {class: 'tile wide', onclick: () => startQuiz({mode: 'misses'})}, h('b', {}, 'Review misses'), h('span', {}, 'Questions you got wrong last time')));
 }
+const learnedCh = ch => { const ls = LES().filter(l => l.ch === ch); return !ls.length || ls.every(l => lessonDone(l.id)); };
 function startQuiz(o) {
   let pool, n = 10, test = false, title;
-  if (o.mode === 'test') { pool = D.Q; n = 20; test = true; title = 'Practice test'; }
+  if (o.mode === 'test') { const got = D.Q.filter(x => learnedCh(x.ch)); pool = (o.all || !got.length) ? D.Q : got; n = 20; test = true; title = 'Practice test'; }
   else if (o.mode === 'misses') { pool = D.Q.filter(x => S.q[x.id] && S.q[x.id].last === 0); n = 10; title = 'Review misses'; }
   else { pool = D.Q.filter(x => x.ch === o.ch); title = `Chapter ${o.ch} quiz`; }
   pool = shuffle(pool).slice(0, n);
-  run = {title, test, items: pool.map(x => ({x, opts: shuffle([x.a, ...x.d]), pick: null})), i: 0, finished: false};
+  run = {title, test, o, items: pool.map(x => ({x, opts: shuffle([x.a, ...x.d]), pick: null})), i: 0, finished: false};
   ui.sub = null;
   if (!pool.length) { run = null; alert_('Nothing to review yet. Take a quiz first.'); }
   render();
@@ -302,14 +305,15 @@ function quizResults() {
     wrong.length ? h('h2', {}, 'Review what you missed') : h('p', {}, 'No misses.'),
     ...wrong.map(it => h('section', {class: 'card'}, h('b', {}, it.x.q), h('p', {class: 'right-text'}, 'Answer: ' + it.x.a), h('p', {class: 'muted'}, it.x.why), source(it.x))),
     h('div', {class: 'row gap'}, h('button', {class: 'btn', onclick: () => { run = null; render(); }}, 'Menu'),
-      h('button', {class: 'btn primary', onclick: () => { const t = run.title; run = null; startQuiz(t.startsWith('Chapter') ? {ch: +t.split(' ')[1]} : t === 'Practice test' ? {mode: 'test'} : {mode: 'misses'}); }}, 'Go again')));
+      h('button', {class: 'btn primary', onclick: () => { const t = run.title, run0 = run; run = null; startQuiz(run0.o || (t.startsWith('Chapter') ? {ch: +t.split(' ')[1]} : t === 'Practice test' ? {mode: 'test'} : {mode: 'misses'})); }}, 'Go again')));
 }
 
 // ---------- LABS ----------
 let lab = null;
 function vLabs() {
   if (lab === 'order') return labOrder();
-  if (lab === 'sort') return labSort();
+  if (lab === 'sort') { if (sortSetId !== 'cells') { sortSetId = 'cells'; sortS = null; } return labSort(); }
+  if (lab && lab.startsWith('sort:')) { if (sortSetId !== lab.slice(5)) { sortSetId = lab.slice(5); sortS = null; } return labSort(); }
   if (lab === 'trans') return labTrans();
   if (lab === 'osm') return labOsm();
   if (lab === 'ph') return labPh();
@@ -318,8 +322,9 @@ function vLabs() {
   return h('div', {class: 'stack'}, h('h1', {}, 'Labs'), h('p', {class: 'muted'}, 'Try things, get it wrong, see why. Each result shows the book page behind it.'),
     tile('osm', 'Osmosis bench', 'Put a cell in a solution and see what happens'),
     tile('sort', 'Sort the cell parts', 'Drag each part to prokaryotic, both, or eukaryotic'),
+    ...(D.SORTS || []).map(x => tile('sort:' + x.id, x.title, `Chapter ${x.ch}: drag each item to the right bin`)),
     tile('trans', 'Cross the membrane', 'Pick the route each molecule takes'),
-    tile('order', 'Put it in order', 'Scientific process, penicillin, protein shipping'),
+    tile('order', 'Put it in order', 'Scientific process, penicillin, protein shipping, enzymes, food to cell'),
     tile('ph', 'pH dial', 'Move the dial and watch the acid and base side'));
 }
 function labHead(t, sub) {
@@ -355,12 +360,13 @@ function dragify(el, onDrop, onTap, hoverCls) {
 }
 
 // ---- Sort lab
-let sortS = null;
+let sortS = null, sortSetId = 'cells';
+const sortSet = () => sortSetId === 'cells' ? Object.assign({title: 'Sort the cell parts', intro: 'Drag a part onto a bin, or tap a part and then tap a bin. Wrong drops bounce back.'}, D.SORT_CELLS) : (D.SORTS || []).find(x => x.id === sortSetId);
 function labSort() {
-  const B = D.SORT_CELLS;
+  const B = sortSet();
   if (!sortS) sortS = {pool: shuffle(B.items.map((_, i) => i)), placed: {}, sel: null, tries: 0, msg: null};
   const s = sortS;
-  const out = labHead('Sort the cell parts', 'Drag a part onto a bin, or tap a part and then tap a bin. Wrong drops bounce back.');
+  const out = labHead(B.title, (B.intro ? B.intro + ' ' : '') + 'Drag onto a bin, or tap an item and then tap a bin. Wrong drops bounce back.');
   const chips = h('div', {class: 'pool'}, s.pool.map(i => {
     const c = h('div', {class: 'chip' + (s.sel === i ? ' sel' : ''), 'data-i': i}, B.items[i].t);
     dragify(c, (el, t) => place(i, +t.dataset.drop), () => { s.sel = s.sel === i ? null : i; render(); }, 'over');
@@ -381,7 +387,7 @@ function labSort() {
   return out;
 }
 function place(i, b) {
-  const s = sortS, it = D.SORT_CELLS.items[i];
+  const s = sortS, it = sortSet().items[i];
   if (it.b === b) {
     s.placed[i] = b; s.pool = s.pool.filter(x => x !== i); s.sel = null;
     s.msg = {k: 'good', title: it.t + ' \u2014 correct', text: it.why, src: it};
@@ -656,6 +662,43 @@ window.DIAGRAMS = {
       if (dir === 'out' || dir === 'both') { arr(svg, cx - 24 * sc, 118, cx - 54, 142, RED); arr(svg, cx + 24 * sc, 72, cx + 54, 48, RED); }
       svg.append(svt(cx, 180, sub, {'font-size': 11, fill: 'var(--muted)'})); svg.append(svt(cx, 198, res, {'font-weight': 700, 'font-size': 12})); });
     svg.append(svt(210, 222, 'Water moves toward the side with MORE solute', {fill: BLUE, 'font-weight': 700, 'font-size': 12}));
+    return wrapD(svg);
+  },
+  food4: () => flowDia(['1  Macronutrients in the diet\n(carbohydrates, proteins, fats, nucleic acids)', '2  Digestion releases small subunits\n(sugars, amino acids, fatty acids, nucleotides)', '3  Subunits are absorbed and carried\nby the circulation to the cells', '4  Cells assemble new macromolecules\n(glycogen, proteins, membranes, DNA and RNA)'], 'From food to cell'),
+  enzyme: () => {
+    const svg = dia(420, 240, 'An enzyme binding a substrate and releasing products'), GOLD2 = '#e0a526';
+    const enz = (cx, notch) => { svg.append(sv('ellipse', {cx, cy: 150, rx: 52, ry: 30, fill: BLUE})); svg.append(sv('rect', {x: cx - notch / 2, y: 118, width: notch, height: 20, rx: 4, fill: 'var(--surface)'})); svg.append(svt(cx, 190, 'enzyme', {fill: BLUE, 'font-weight': 700})); };
+    const sub = (cx, y, gap, bond) => { svg.append(sv('rect', {x: cx - 13 - gap / 2, y, width: 13, height: 18, rx: 3, fill: GOLD2})); svg.append(sv('rect', {x: cx + gap / 2, y, width: 13, height: 18, rx: 3, fill: GOLD2})); if (bond) svg.append(sv('line', {x1: cx - gap / 2, y1: y + 9, x2: cx + gap / 2, y2: y + 9, stroke: bond, 'stroke-width': 3})); };
+    enz(70, 40); sub(70, 70, 0, 'var(--ink)'); arr(svg, 70, 92, 70, 112, 'var(--muted)');
+    enz(210, 30); sub(210, 116, 0, RED); svg.append(svt(210, 104, '\u26a1 bond stressed', {fill: RED, 'font-size': 11, 'font-weight': 700}));
+    enz(350, 40); sub(350, 62, 36); arr(svg, 336, 108, 326, 88, 'var(--muted)'); arr(svg, 364, 108, 374, 88, 'var(--muted)');
+    [[70, '1  Substrate binds\nthe active site'], [210, '2  Enzyme changes shape,\nthe bond breaks'], [350, '3  Products leave,\nenzyme is reused']].forEach(([x, t]) => t.split('\n').forEach((ln, i) => svg.append(svt(x, 212 + i * 14, ln, {'font-size': 11, 'font-weight': 600}))));
+    return wrapD(svg);
+  },
+  activation: () => {
+    const svg = dia(420, 250, 'Energy graph: an enzyme lowers the activation energy'), X0 = 46, Y0 = 20;
+    svg.append(sv('line', {x1: X0, y1: Y0, x2: X0, y2: 200, stroke: 'var(--muted)', 'stroke-width': 2})); svg.append(sv('line', {x1: X0, y1: 200, x2: 405, y2: 200, stroke: 'var(--muted)', 'stroke-width': 2}));
+    svg.append(svt(14, 110, 'Energy', {fill: 'var(--muted)', transform: 'rotate(-90 14 110)', 'font-weight': 600})); svg.append(svt(226, 222, 'Progress of the reaction', {fill: 'var(--muted)', 'font-weight': 600}));
+    svg.append(sv('line', {x1: X0, y1: 150, x2: 405, y2: 150, stroke: 'var(--line)', 'stroke-dasharray': '4 4'}));
+    svg.append(sv('path', {d: 'M50 150 C 100 150, 120 45, 185 45 S 270 178, 340 178', fill: 'none', stroke: RED, 'stroke-width': 3}));
+    svg.append(sv('path', {d: 'M50 150 C 100 150, 120 100, 185 100 S 270 178, 340 178', fill: 'none', stroke: GREEN, 'stroke-width': 3, 'stroke-dasharray': '7 5'}));
+    svg.append(svt(52, 166, 'reactants', {fill: 'var(--ink)', 'font-size': 11, 'text-anchor': 'start'})); svg.append(svt(342, 192, 'products', {fill: 'var(--ink)', 'font-size': 11, 'text-anchor': 'start'}));
+    svg.append(sv('line', {x1: 185, y1: 45, x2: 392, y2: 45, stroke: 'var(--line)', 'stroke-dasharray': '4 4'})); svg.append(sv('line', {x1: 185, y1: 100, x2: 345, y2: 100, stroke: 'var(--line)', 'stroke-dasharray': '4 4'}));
+    arr(svg, 392, 150, 392, 47, RED); arr(svg, 345, 150, 345, 102, GREEN);
+    svg.append(sv('line', {x1: 232, y1: 20, x2: 262, y2: 20, stroke: RED, 'stroke-width': 3})); svg.append(svt(268, 24, 'without enzyme', {fill: RED, 'font-weight': 700, 'font-size': 11, 'text-anchor': 'start'}));
+    svg.append(sv('line', {x1: 232, y1: 36, x2: 262, y2: 36, stroke: GREEN, 'stroke-width': 3, 'stroke-dasharray': '7 5'})); svg.append(svt(268, 40, 'with enzyme', {fill: GREEN, 'font-weight': 700, 'font-size': 11, 'text-anchor': 'start'}));
+    svg.append(svt(226, 242, 'Activation energy = the climb from reactants to the top of the hump', {fill: 'var(--ink)', 'font-size': 11}));
+    return wrapD(svg);
+  },
+  cofactor: () => {
+    const svg = dia(420, 240, 'A cofactor activating an enzyme'), GOLD2 = '#e0a526';
+    const enz = (cx, notch, fill) => { svg.append(sv('ellipse', {cx, cy: 140, rx: 52, ry: 30, fill, stroke: BLUE, 'stroke-width': 2})); svg.append(sv('rect', {x: cx - notch / 2, y: 108, width: notch, height: 20, rx: 4, fill: 'var(--surface)'})); };
+    const sub = (cx, y) => { svg.append(sv('rect', {x: cx - 13, y, width: 13, height: 18, rx: 3, fill: GOLD2})); svg.append(sv('rect', {x: cx, y, width: 13, height: 18, rx: 3, fill: GOLD2})); };
+    const co = (cx, y) => svg.append(sv('circle', {cx, cy: y, r: 9, fill: GREEN}));
+    enz(70, 14, '#7fb3c8'); sub(70, 70); svg.append(svt(70, 62, '\u2717 does not fit', {fill: RED, 'font-weight': 700, 'font-size': 11}));
+    enz(210, 14, '#7fb3c8'); co(210, 70); arr(svg, 210, 82, 210, 104, GREEN); svg.append(svt(210, 56, 'cofactor arrives', {fill: GREEN, 'font-weight': 700, 'font-size': 11}));
+    enz(350, 36, BLUE); co(350, 138); sub(350, 106);
+    [[70, 'Enzyme alone:\ncannot bind substrate'], [210, 'Cofactor or coenzyme\n(for example a vitamin)'], [350, 'Enzyme + cofactor:\nbinds substrate']].forEach(([x, t]) => t.split('\n').forEach((ln, i) => svg.append(svt(x, 196 + i * 14, ln, {'font-size': 11, 'font-weight': 600}))));
     return wrapD(svg);
   },
   penicillin: () => flowDia(['1  The antibiotic interferes with cell wall\nsynthesis, weakening the wall', '2  In a hypotonic solution, water flows into\nthe cell and presses on the wall', '3  The weakened wall cannot resist the\ninternal pressure of the water', '4  The cell ruptures'], 'How penicillin bursts a bacterium'),
