@@ -1,7 +1,7 @@
 // Biology 1005 study app. Phone first. All content comes from verified.json (inlined by build.py).
 'use strict';
 const D = window.DATA;
-const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function', 4: 'Nutrition, Enzymes, and Metabolism', 5: 'Energy and Photosynthesis'};
+const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function', 4: 'Nutrition, Enzymes, and Metabolism', 5: 'Energy and Photosynthesis', 6: 'Dietary Energy and Cellular Respiration'};
 const CH_LIST = Object.keys(CHAPTERS).map(Number);
 const KEY = 'bio1005.v1';
 
@@ -713,6 +713,32 @@ window.DIAGRAMS = {
     bx(svg, 300, 44, 112, 48, 'Glucose\n(sugar)', {fill: '#fff4cf'}); bx(svg, 300, 118, 112, 48, 'Oxygen\n(O2)', {fill: '#e3edf4'});
     arr(svg, 260, 90, 298, 68); arr(svg, 260, 118, 298, 142);
     svg.append(svt(64, 8, 'Inputs', {fill: BLUE, 'font-weight': 700, 'font-size': 12})); svg.append(svt(356, 36, 'Outputs', {fill: GREEN, 'font-weight': 700, 'font-size': 12}));
+    return wrapD(svg);
+  },
+  atp6: () => flowDia(['Food energy\n(like a gold bar)', 'Converted into ATP\n(like bills and coins)', 'ATP is spent on cell work:\nmuscle contraction, active transport, nerve signals'], 'Food energy is converted to ATP'),
+  resp3: () => flowDia(['1  Glycolysis  (cytoplasm)\nGlucose splits into 2 pyruvate; a small amount of ATP', '2  Citric acid cycle  (mitochondria)\nElectrons are stripped; CO2 is released', '3  Electron transport  (mitochondria)\nOxygen accepts the electrons and forms water;\nthe bulk of the ATP is made'], 'The three stages of aerobic respiration'),
+  spend6: () => {
+    const svg = dia(420, 150, 'How the body spends energy'), W = 360, X0 = 30, parts = [['Basal metabolism', 60, BLUE], ['Digestion', 10, '#e0a526'], ['Physical activity', 30, GREEN]]; let x = X0;
+    parts.forEach(([n, pct, c]) => { const w = W * pct / 100; svg.append(sv('rect', {x, y: 46, width: w, height: 40, fill: c})); svg.append(svt(x + w / 2, 71, pct + '%', {fill: '#fff', 'font-weight': 700, 'font-size': 15})); x += w; });
+    svg.append(svt(X0 + 108, 36, 'Basal metabolism', {fill: BLUE, 'font-weight': 700})); svg.append(svt(X0 + 234, 36, 'Digestion', {fill: '#a87400', 'font-weight': 700, 'font-size': 11})); svg.append(svt(X0 + 306, 36, 'Activity', {fill: GREEN, 'font-weight': 700}));
+    svg.append(svt(210, 112, 'Deliberate exercise is a small part of the activity share', {fill: 'var(--muted)'})); svg.append(svt(210, 132, 'Share of daily energy expenditure', {fill: 'var(--muted)', 'font-size': 11}));
+    return wrapD(svg);
+  },
+  ferm6: () => {
+    const svg = dia(420, 220, 'Aerobic respiration or fermentation after glycolysis');
+    bx(svg, 10, 82, 100, 56, 'Glycolysis\n(cytoplasm)', {fill: '#d6efdf', stroke: GREEN});
+    bx(svg, 170, 14, 240, 78, 'Oxygen present\nCitric acid cycle + electron transport\n(mitochondria): about 30 to 32 ATP', {fill: '#e3edf4'});
+    bx(svg, 170, 128, 240, 78, 'No oxygen\nFermentation (cytoplasm):\nlactic acid or alcohol, no extra ATP', {fill: '#fbe9e7'});
+    arr(svg, 110, 98, 168, 58); arr(svg, 110, 124, 168, 164);
+    return wrapD(svg);
+  },
+  cycle6: () => {
+    const svg = dia(420, 210, 'Photosynthesis and respiration form a cycle');
+    bx(svg, 10, 70, 140, 70, 'Photosynthesis\nplants, algae,\nsome bacteria', {fill: '#d6efdf', stroke: GREEN}); bx(svg, 270, 70, 140, 70, 'Aerobic\nrespiration\nnearly all eukaryotes', {fill: '#e3edf4'});
+    arr(svg, 152, 92, 268, 92, GREEN); svg.append(svt(210, 76, 'glucose + O2', {fill: GREEN, 'font-weight': 700, 'font-size': 12}));
+    arr(svg, 268, 124, 152, 124, BLUE); svg.append(svt(210, 146, 'CO2 + H2O', {fill: BLUE, 'font-weight': 700, 'font-size': 12}));
+    svg.append(svt(80, 28, 'Light energy', {fill: '#a87400', 'font-weight': 700})); arr(svg, 80, 34, 80, 66, '#e0a526'); svg.append(svt(340, 28, 'ATP for cell work', {fill: BLUE, 'font-weight': 700})); arr(svg, 340, 66, 340, 34, BLUE);
+    svg.append(svt(210, 190, 'The outputs of each process are the inputs of the other', {fill: 'var(--ink)'}));
     return wrapD(svg);
   },
   penicillin: () => flowDia(['1  The antibiotic interferes with cell wall\nsynthesis, weakening the wall', '2  In a hypotonic solution, water flows into\nthe cell and presses on the wall', '3  The weakened wall cannot resist the\ninternal pressure of the water', '4  The cell ruptures'], 'How penicillin bursts a bacterium'),
