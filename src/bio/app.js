@@ -1,7 +1,7 @@
 // Biology 1005 study app. Phone first. All content comes from verified.json (inlined by build.py).
 'use strict';
 const D = window.DATA;
-const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function', 4: 'Nutrition, Enzymes, and Metabolism'};
+const CHAPTERS = {1: 'Process of Science', 2: 'Chemistry of Life', 3: 'Cell Structure and Function', 4: 'Nutrition, Enzymes, and Metabolism', 5: 'Energy and Photosynthesis'};
 const CH_LIST = Object.keys(CHAPTERS).map(Number);
 const KEY = 'bio1005.v1';
 
@@ -573,8 +573,9 @@ const dia = (w, hh, label) => sv('svg', {viewBox: `0 0 ${w} ${hh}`, role: 'img',
 const wrapD = svg => h('div', {class: 'diagram'}, svg);
 const BLUE = '#0a6c8f', RED = '#b3362d', GREEN = '#17714a', GOLD = '#f6dc82';
 function flowDia(steps, label, w = 420) {
-  const hh = steps.length * 54 + 6, svg = dia(w, hh, label);
-  steps.forEach((s, i) => { bx(svg, 30, 6 + i * 54, w - 60, 38, s, {fs: 13}); if (i < steps.length - 1) arr(svg, w / 2, 44 + i * 54, w / 2, 60 + i * 54); });
+  const hs = steps.map(t => Math.max(38, 15 * String(t).split('\n').length + 14)), GAP = 16;
+  const hh = hs.reduce((a, b) => a + b, 0) + GAP * (steps.length - 1) + 12, svg = dia(w, hh, label); let y = 6;
+  steps.forEach((t, i) => { bx(svg, 30, y, w - 60, hs[i], t, {fs: 13}); if (i < steps.length - 1) arr(svg, w / 2, y + hs[i], w / 2, y + hs[i] + GAP); y += hs[i] + GAP; });
   return wrapD(svg);
 }
 window.DIAGRAMS = {
@@ -699,6 +700,19 @@ window.DIAGRAMS = {
     enz(210, 14, '#7fb3c8'); co(210, 70); arr(svg, 210, 82, 210, 104, GREEN); svg.append(svt(210, 56, 'cofactor arrives', {fill: GREEN, 'font-weight': 700, 'font-size': 11}));
     enz(350, 36, BLUE); co(350, 138); sub(350, 106);
     [[70, 'Enzyme alone:\ncannot bind substrate'], [210, 'Cofactor or coenzyme\n(for example a vitamin)'], [350, 'Enzyme + cofactor:\nbinds substrate']].forEach(([x, t]) => t.split('\n').forEach((ln, i) => svg.append(svt(x, 196 + i * 14, ln, {'font-size': 11, 'font-weight': 600}))));
+    return wrapD(svg);
+  },
+  eflow5: () => flowDia(['1  The sun supplies light energy', '2  Photosynthetic organisms convert it\ninto energy-rich food molecules', '3  Energy is captured and passed\nthrough living organisms', '4  Energy flows back into the\nenvironment as heat'], 'Energy flow from the sun to heat'),
+  photo2: () => flowDia(['1  \u201cPhoto\u201d step\nLight energy is captured; water is split;\noxygen is released as a by-product', '2  \u201cSynthesis\u201d step\nThe captured energy builds glucose\nfrom carbon dioxide'], 'The two steps of photosynthesis'),
+  lightpath: () => flowDia(['1  Red and blue light hit chlorophyll', '2  Electrons in chlorophyll become excited', '3  ATP forms and NADPH captures the electrons\n(water is split to replace lost electrons)', '4  ATP and NADPH power the synthesis reactions,\nwhich fix CO2 into glucose'], 'From light energy to sugar'),
+  photosyn: () => {
+    const svg = dia(420, 210, 'Inputs and outputs of photosynthesis');
+    bx(svg, 8, 12, 112, 44, 'Sunlight', {fill: '#fff4cf'}); bx(svg, 8, 82, 112, 44, 'Carbon dioxide\n(CO2)', {fill: 'var(--tag)'}); bx(svg, 8, 152, 112, 44, 'Water\n(H2O)', {fill: '#e3edf4'});
+    bx(svg, 160, 56, 100, 96, 'Chloroplast\nPhotosynthesis', {fill: '#d6efdf', stroke: GREEN});
+    arr(svg, 120, 34, 158, 82); arr(svg, 120, 104, 158, 104); arr(svg, 120, 174, 158, 126);
+    bx(svg, 300, 44, 112, 48, 'Glucose\n(sugar)', {fill: '#fff4cf'}); bx(svg, 300, 118, 112, 48, 'Oxygen\n(O2)', {fill: '#e3edf4'});
+    arr(svg, 260, 90, 298, 68); arr(svg, 260, 118, 298, 142);
+    svg.append(svt(64, 8, 'Inputs', {fill: BLUE, 'font-weight': 700, 'font-size': 12})); svg.append(svt(356, 36, 'Outputs', {fill: GREEN, 'font-weight': 700, 'font-size': 12}));
     return wrapD(svg);
   },
   penicillin: () => flowDia(['1  The antibiotic interferes with cell wall\nsynthesis, weakening the wall', '2  In a hypotonic solution, water flows into\nthe cell and presses on the wall', '3  The weakened wall cannot resist the\ninternal pressure of the water', '4  The cell ruptures'], 'How penicillin bursts a bacterium'),
